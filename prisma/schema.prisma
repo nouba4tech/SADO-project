@@ -1,0 +1,333 @@
+// Schéma de données SADO.
+// Développement : SQLite (fichier prisma/dev.db). Production : passer le
+// provider à "postgresql" et DATABASE_URL vers la base hébergée.
+// Tous les montants sont des entiers en FCFA (XAF), sans centimes.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ProductType {
+  DIGITAL
+  SERVICE
+}
+
+enum ProductStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum PricingType {
+  FIXED
+  FREE
+  PAY_WHAT_YOU_WANT
+}
+
+enum AfterSaleAction {
+  MESSAGE
+  REDIRECT
+}
+
+// Un panier devient une commande une fois payé : un seul modèle pour les deux.
+enum OrderStatus {
+  PENDING
+  AWAITING_PAYMENT
+  FAILED
+  ABANDONED
+  COMPLETED
+}
+
+enum TransactionType {
+  SALE
+  WITHDRAWAL
+  REFUND
+  ADJUSTMENT
+}
+
+enum TransactionStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  FAILED
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  phone        String?
+  passwordHash String
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  stores       Store[]
+}
+
+model Store {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String?
+  logoUrl        String?
+  color          String   @default("#036BF0")
+  country        String   @default("TD")
+  currency       String   @default("XAF")
+  contactEmail   String?
+  contactPhone   String?
+  whatsapp       String?
+  facebook       String?
+  instagram      String?
+  tiktok         String?
+  linkedin       String?
+  showReviews    Boolean  @default(true)
+  recoveryEmails Boolean  @default(true)
+  ownerId        String
+  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  products     Product[]
+  customers    Customer[]
+  orders       Order[]
+  transactions Transaction[]
+  withdrawals  Withdrawal[]
+  payoutMethod PayoutMethod?
+  promotions   Promotion[]
+  webhooks     Webhook[]
+  pageViews    PageView[]
+
+  @@index([ownerId])
+}
+
+model Product {
+  id               String          @id @default(cuid())
+  storeId          String
+  store            Store           @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name             String
+  slug             String
+  type             ProductType     @default(DIGITAL)
+  status           ProductStatus   @default(DRAFT)
+  pricingType      PricingType     @default(FIXED)
+  price            Int             @default(0)
+  comparePrice     Int?
+  minPrice         Int?
+  coverUrl         String?
+  description      String          @default("")
+  afterSaleAction  AfterSaleAction @default(MESSAGE)
+  afterSaleMessage String?
+  afterSaleUrl     String?
+  ctaLabel         String          @default("Acheter")
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  files      ProductFile[]
+  orderItems OrderItem[]
+  reviews    Review[]
+  promotions Promotion[]
+  webhooks   Webhook[]
+  pageViews  PageView[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, status])
+}
+
+model ProductFile {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  path      String
+  size      Int
+  mimeType  String
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+// Les acheteurs n'ont pas besoin de compte : ils sont rattachés à une boutique.
+model Customer {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  firstName String
+  lastName  String
+  email     String
+  phone     String
+  country   String?
+  createdAt DateTime @default(now())
+
+  orders  Order[]
+  reviews Review[]
+
+  @@unique([storeId, email])
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  reference       String      @unique
+  storeId         String
+  store           Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        Customer    @relation(fields: [customerId], references: [id])
+  status          OrderStatus @default(PENDING)
+  subtotal        Int
+  discount        Int         @default(0)
+  fees            Int         @default(0)
+  total           Int
+  sellerAmount    Int
+  currency        String      @default("XAF")
+  promotionId     String?
+  promotion       Promotion?  @relation(fields: [promotionId], references: [id], onDelete: SetNull)
+  paymentProvider String?
+  paymentRef      String?
+  // Jeton secret du lien de téléchargement envoyé à l'acheteur.
+  accessToken     String      @unique @default(cuid())
+  source          String?
+  paidAt          DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  items        OrderItem[]
+  transactions Transaction[]
+
+  @@index([storeId, status, createdAt])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product @relation(fields: [productId], references: [id])
+  productName String
+  unitPrice   Int
+}
+
+// Grand livre du vendeur : chaque vente (crédit) et chaque retrait (débit).
+model Transaction {
+  id           String            @id @default(cuid())
+  storeId      String
+  store        Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  type         TransactionType
+  status       TransactionStatus @default(PENDING)
+  amount       Int
+  description  String
+  orderId      String?
+  order        Order?            @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  withdrawalId String?           @unique
+  withdrawal   Withdrawal?       @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
+  // Date à partir de laquelle une vente devient retirable.
+  availableAt  DateTime?
+  createdAt    DateTime          @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+model Withdrawal {
+  id          String            @id @default(cuid())
+  storeId     String
+  store       Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  amount      Int
+  provider    String
+  phone       String
+  status      TransactionStatus @default(PENDING)
+  note        String?
+  processedAt DateTime?
+  createdAt   DateTime          @default(now())
+  transaction Transaction?
+}
+
+model PayoutMethod {
+  id        String   @id @default(cuid())
+  storeId   String   @unique
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  provider  String
+  phone     String
+  updatedAt DateTime @updatedAt
+}
+
+model Promotion {
+  id        String       @id @default(cuid())
+  storeId   String
+  store     Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  code      String
+  type      DiscountType @default(PERCENT)
+  value     Int
+  active    Boolean      @default(true)
+  maxUses   Int?
+  uses      Int          @default(0)
+  startsAt  DateTime?
+  endsAt    DateTime?
+  productId String?
+  product   Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt DateTime     @default(now())
+  orders    Order[]
+
+  @@unique([storeId, code])
+}
+
+model Review {
+  id         String    @id @default(cuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId String?
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  authorName String
+  rating     Int
+  comment    String?
+  approved   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+
+  @@index([productId])
+}
+
+model Webhook {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  url       String
+  event     String
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  secret    String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model PageView {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  path      String
+  sessionId String
+  source    String?
+  country   String?
+  createdAt DateTime @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+// Réglages de la plateforme (commission SADO, etc.), modifiables par l'admin.
+model PlatformSetting {
+  key   String @id
+  value String
+}
