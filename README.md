@@ -18,7 +18,10 @@ payés par Mobile Money. SADO prélève 7 % sur chaque vente.
    node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
    ```
 
-4. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
+4. **Créer le stockage de fichiers** (images et fichiers des produits) : onglet **Storage** →
+   **Create Database** → **Blob**, accès **Public**, puis **Connect** au projet.
+   Vercel ajoute automatiquement `BLOB_READ_WRITE_TOKEN`.
+5. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
    (`prisma migrate deploy`), puis compile le site.
 
 Chaque `git push` sur `main` redéploie ensuite le site automatiquement.
@@ -30,7 +33,9 @@ Chaque `git push` sur `main` redéploie ensuite le site automatiquement.
    deux adresses `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env`. Idéalement, créez une
    branche Neon `dev` pour ne pas toucher aux données réelles.
 3. Remplir `AUTH_SECRET` (commande ci-dessus).
-4. Lancer :
+4. Pour envoyer des images et des fichiers en local, copier aussi `BLOB_READ_WRITE_TOKEN`
+   (Vercel → Storage → votre store Blob → **.env.local**). Sans lui, tout marche sauf les envois.
+5. Lancer :
 
 ```powershell
 npm install
@@ -54,6 +59,8 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 
 - Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4
 - Prisma + PostgreSQL (Neon)
+- Fichiers : Vercel Blob, envoyés directement depuis le navigateur (`src/app/api/upload/route.ts`
+  délivre un jeton limité au produit du vendeur). Couverture : 5 Mo, fichiers : 500 Mo.
 - Sessions : cookie httpOnly signé (HMAC), voir `src/lib/session.ts`
 - Montants : entiers en FCFA (XAF). Commission : `src/lib/commission.ts` (7 % par défaut,
   modifiable via la table `PlatformSetting`, clé `commission_percent`)
@@ -63,5 +70,6 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 - `src/app/page.tsx` : page d'accueil
 - `src/app/(auth)` : inscription, connexion, déconnexion
 - `src/app/dashboard` : espace vendeur (liste des boutiques, création, tableau de bord par boutique)
-- `src/app/s/[slug]` : vitrine publique d'une boutique
+- `src/app/dashboard/[storeId]/products` : produits (liste, création, édition par onglets)
+- `src/app/s/[slug]` : vitrine publique d'une boutique ; `src/app/s/[slug]/[productSlug]` : page produit
 - `src/lib` : accès base, session, garde d'accès, commission, formatage

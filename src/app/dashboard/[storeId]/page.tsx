@@ -62,7 +62,7 @@ export default async function OverviewPage({ params }: PageProps<"/dashboard/[st
   const base = `/dashboard/${storeId}`;
   const steps = [
     { done: true, label: "Créer votre boutique", href: `${base}/settings` },
-    { done: products > 0, label: "Ajouter votre premier produit", href: `${base}/products` },
+    { done: products > 0, label: "Ajouter votre premier produit", href: `${base}/products/new` },
     { done: published > 0, label: "Publier un produit", href: `${base}/products` },
     { done: Boolean(payout), label: "Configurer votre moyen de retrait", href: `${base}/transactions` },
     { done: completed._count > 0, label: "Réaliser votre première vente", href: `/s/${store.slug}` },

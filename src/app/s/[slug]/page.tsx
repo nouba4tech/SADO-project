@@ -3,10 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, PackageOpen, Store } from "lucide-react";
+import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
-// Vitrine publique d'une boutique. La page produit et l'achat arrivent en phase 3.
+// Vitrine publique d'une boutique. L'achat arrive en phase 3.
 
 async function getStore(slug: string) {
   return prisma.store.findUnique({
@@ -15,7 +16,7 @@ async function getStore(slug: string) {
       products: {
         where: { status: "PUBLISHED" },
         orderBy: { createdAt: "desc" },
-        select: { id: true, name: true, slug: true, price: true, comparePrice: true, pricingType: true, coverUrl: true },
+        select: { id: true, name: true, slug: true, price: true, comparePrice: true, minPrice: true, pricingType: true, coverUrl: true },
       },
     },
   });
@@ -72,10 +73,14 @@ export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">)
         ) : (
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {store.products.map((product) => (
-              <article key={product.id} className="overflow-hidden rounded-3xl border border-slate-100 shadow-sm">
+              <Link
+                key={product.id}
+                href={`/s/${store.slug}/${product.slug}`}
+                className="group overflow-hidden rounded-3xl border border-slate-100 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+              >
                 <div className="relative grid aspect-[4/3] place-items-center bg-slate-100">
                   {product.coverUrl ? (
-                    <Image src={product.coverUrl} alt="" fill className="object-cover" sizes="(min-width: 1024px) 33vw, 100vw" />
+                    <Image src={product.coverUrl} alt="" fill className="object-cover transition group-hover:scale-[1.02]" sizes="(min-width: 1024px) 33vw, 100vw" />
                   ) : (
                     <Store size={40} className="text-slate-300" />
                   )}
@@ -84,14 +89,14 @@ export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">)
                   <h2 className="font-bold">{product.name}</h2>
                   <p className="mt-2 flex items-baseline gap-2">
                     <span className="text-lg font-extrabold" style={{ color: store.color }}>
-                      {product.pricingType === "FREE" ? "Gratuit" : formatFCFA(product.price)}
+                      {priceLabel(product)}
                     </span>
-                    {product.comparePrice && product.comparePrice > product.price && (
+                    {product.pricingType === "FIXED" && product.comparePrice && product.comparePrice > product.price && (
                       <span className="text-sm text-slate-400 line-through">{formatFCFA(product.comparePrice)}</span>
                     )}
                   </p>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
         )}
