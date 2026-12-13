@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, EyeOff, Loader2 } from "lucide-react";
-import { useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -46,10 +46,18 @@ export function Field({ label, name, error, hint, className = "", type, ...props
   );
 }
 
-export function SubmitButton({ children, className = "btn-primary w-full py-3" }: { children: ReactNode; className?: string }) {
+export function SubmitButton({
+  children,
+  className = "btn-primary w-full py-3",
+  style,
+}: {
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className={className}>
+    <button type="submit" disabled={pending} className={className} style={style}>
       {pending && <Loader2 size={18} className="animate-spin" />}
       {children}
     </button>

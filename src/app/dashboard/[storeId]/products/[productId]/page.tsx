@@ -116,7 +116,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           <section className="card p-6">
             <h2 className="text-lg font-bold">Fichiers à livrer</h2>
             <p className="mb-5 mt-1 text-sm text-slate-500">
-              Après le paiement, le client les télécharge depuis sa page d&apos;accès et les reçoit par e-mail. Ils ne sont jamais visibles avant l&apos;achat.
+              Après le paiement, le client les télécharge depuis sa page d&apos;accès. Ils ne sont jamais visibles avant l&apos;achat.
             </p>
             <FilesManager storeId={storeId} productId={productId} files={product.files} />
           </section>

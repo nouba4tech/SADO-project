@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, FlaskConical, Store } from "lucide-react";
+import { priceLabel } from "@/components/product-ui";
+import { formatFCFA, initials } from "@/lib/format";
+import { prisma } from "@/lib/prisma";
+import { CheckoutForm } from "./checkout-form";
+
+export const metadata: Metadata = { title: "Commande", robots: { index: false } };
+
+export default async function CheckoutPage({ params, searchParams }: PageProps<"/s/[slug]/[productSlug]/checkout">) {
+  const { slug, productSlug } = await params;
+  const sp = await searchParams;
+  const product = await prisma.product.findFirst({
+    where: { slug: productSlug, status: "PUBLISHED", store: { slug } },
+    include: { store: { select: { name: true, slug: true, color: true, logoUrl: true } } },
+  });
+  if (!product) notFound();
+  const { store } = product;
+
+  return (
+    <div className="min-h-screen bg-canvas">
+      <header className="border-b border-slate-100 bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-6">
+          <Link href={`/s/${store.slug}`} className="flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color }}>
+              {store.logoUrl ? <Image src={store.logoUrl} alt="" width={36} height={36} /> : initials(store.name)}
+            </span>
+            <span className="font-bold">{store.name}</span>
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-5xl px-6 py-8">
+        <Link href={`/s/${store.slug}/${product.slug}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-ink">
+          <ArrowLeft size={16} /> Retour au produit
+        </Link>
+
+        <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px]">
+          <div className="card order-2 p-6 sm:p-8 lg:order-1">
+            <h1 className="text-2xl font-extrabold tracking-tight">Finaliser la commande</h1>
+            <div className="mt-3 mb-6 flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+              <FlaskConical size={14} className="mt-0.5 shrink-0" />
+              SADO est en phase de test : le paiement est simulé, aucun argent réel n&apos;est débité.
+            </div>
+            <CheckoutForm
+              productId={product.id}
+              pricingType={product.pricingType}
+              price={product.price}
+              minPrice={product.minPrice}
+              ctaLabel={product.ctaLabel}
+              color={store.color}
+              source={typeof sp.src === "string" ? sp.src : undefined}
+            />
+          </div>
+
+          <aside className="order-1 lg:order-2">
+            <div className="card overflow-hidden lg:sticky lg:top-6">
+              <div className="relative grid aspect-[4/3] place-items-center bg-slate-100">
+                {product.coverUrl ? (
+                  <Image src={product.coverUrl} alt="" fill sizes="360px" className="object-cover" />
+                ) : (
+                  <Store size={40} className="text-slate-300" />
+                )}
+              </div>
+              <div className="p-5">
+                <p className="text-xs font-semibold text-slate-500">{product.type === "DIGITAL" ? "Produit digital" : "Service"}</p>
+                <p className="mt-1 font-bold">{product.name}</p>
+                <p className="mt-2 flex items-baseline gap-2">
+                  <span className="text-lg font-extrabold">{priceLabel(product)}</span>
+                  {product.pricingType === "FIXED" && product.comparePrice && product.comparePrice > product.price && (
+                    <span className="text-sm text-slate-400 line-through">{formatFCFA(product.comparePrice)}</span>
+                  )}
+                </p>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </main>
+    </div>
+  );
+}

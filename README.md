@@ -65,6 +65,20 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 - Montants : entiers en FCFA (XAF). Commission : `src/lib/commission.ts` (7 % par défaut,
   modifiable via la table `PlatformSetting`, clé `commission_percent`)
 
+## Paiements (mode test)
+
+Tant que l'agrégateur de paiement n'est pas branché (phase 6), le paiement est **simulé** :
+aucun argent ne circule. Parcours : page produit → `/s/<boutique>/<produit>/checkout` →
+`/pay/<jeton>` (paiement simulé) → `/access/<jeton>` (page d'accès de l'acheteur, téléchargements).
+
+- Par sécurité, seul le **vendeur connecté** peut valider un paiement simulé sur sa propre boutique :
+  un visiteur ne peut pas récupérer les fichiers gratuitement. Les produits gratuits restent
+  accessibles à tous.
+- Pour une démonstration ouverte à tous, ajouter `PAYMENT_SIMULATION_PUBLIC=true` dans Vercel.
+- À la validation : la commande passe en `COMPLETED` et une transaction `SALE` est créée pour le
+  vendeur (montant moins 7 %), retirable après 3 jours (`src/lib/orders.ts`).
+- Les fichiers ne sont servis qu'après paiement, via `/access/<jeton>/download/<fichier>`.
+
 ## Structure
 
 - `src/app/page.tsx` : page d'accueil
@@ -72,4 +86,5 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 - `src/app/dashboard` : espace vendeur (liste des boutiques, création, tableau de bord par boutique)
 - `src/app/dashboard/[storeId]/products` : produits (liste, création, édition par onglets)
 - `src/app/s/[slug]` : vitrine publique d'une boutique ; `src/app/s/[slug]/[productSlug]` : page produit
+- `src/app/s/[slug]/[productSlug]/checkout`, `src/app/pay`, `src/app/access` : commande, paiement, accès acheteur
 - `src/lib` : accès base, session, garde d'accès, commission, formatage

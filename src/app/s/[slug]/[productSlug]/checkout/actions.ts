@@ -1,0 +1,86 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { completeOrder, createOrder } from "@/lib/orders";
+import { PAYMENT_METHODS } from "@/lib/payments";
+import { prisma } from "@/lib/prisma";
+
+export type CheckoutState = {
+  error?: string;
+  fieldErrors?: Record<string, string>;
+  values?: Record<string, string>;
+};
+
+const MAX_AMOUNT = 50_000_000;
+
+const customerSchema = z.object({
+  firstName: z.string().trim().min(1, "Indiquez votre prénom.").max(60),
+  lastName: z.string().trim().min(1, "Indiquez votre nom.").max(60),
+  email: z.string().trim().toLowerCase().email("Adresse e-mail invalide.").max(160),
+  phone: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s.\-()]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{8,15}$/, "Numéro invalide (8 chiffres minimum, ex : +235 66 00 00 00).")),
+});
+
+function formValues(formData: FormData) {
+  const out: Record<string, string> = {};
+  for (const [key, value] of formData) if (typeof value === "string" && !key.startsWith("$")) out[key] = value;
+  return out;
+}
+
+export async function startCheckout(productId: string, _: CheckoutState, formData: FormData): Promise<CheckoutState> {
+  const product = await prisma.product.findFirst({
+    where: { id: productId, status: "PUBLISHED" },
+    select: { id: true, name: true, storeId: true, pricingType: true, price: true, minPrice: true },
+  });
+  if (!product) return { error: "Ce produit n'est plus disponible." };
+
+  const values = formValues(formData);
+  const fieldErrors: Record<string, string> = {};
+
+  const customer = customerSchema.safeParse({
+    firstName: values.firstName ?? "",
+    lastName: values.lastName ?? "",
+    email: values.email ?? "",
+    phone: values.phone ?? "",
+  });
+  if (!customer.success) for (const issue of customer.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+
+  // Montant : fixé par le vendeur, sauf en prix libre.
+  let amount = product.pricingType === "FREE" ? 0 : product.price;
+  if (product.pricingType === "PAY_WHAT_YOU_WANT") {
+    const raw = (values.amount ?? "").replace(/[\s  .]/g, "");
+    const min = product.minPrice ?? 0;
+    if (!/^\d+$/.test(raw)) fieldErrors.amount = "Indiquez un montant en FCFA.";
+    else {
+      amount = Number(raw);
+      if (amount > MAX_AMOUNT) fieldErrors.amount = "Montant trop élevé.";
+      else if (amount < min) fieldErrors.amount = `Le minimum est de ${min} FCFA.`;
+      else if (amount > 0 && amount < 100) fieldErrors.amount = "Le paiement minimum est de 100 FCFA (ou 0 si c'est gratuit).";
+    }
+  }
+
+  const method = PAYMENT_METHODS.find((m) => m.id === values.paymentMethod);
+  if (amount > 0 && !method) fieldErrors.paymentMethod = "Choisissez un moyen de paiement.";
+
+  if (!customer.success || Object.keys(fieldErrors).length > 0) return { fieldErrors, values };
+
+  const order = await createOrder({
+    storeId: product.storeId,
+    product,
+    amount,
+    customer: { ...customer.data, country: "TD" },
+    paymentProvider: amount > 0 ? method!.id : null,
+    source: values.source?.slice(0, 100) || null,
+  });
+
+  // Produit gratuit : pas de paiement, accès immédiat.
+  if (amount === 0) {
+    await completeOrder(order.id, null);
+    redirect(`/access/${order.accessToken}`);
+  }
+  redirect(`/pay/${order.accessToken}`);
+}

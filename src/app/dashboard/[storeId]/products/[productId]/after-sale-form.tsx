@@ -36,7 +36,7 @@ export function AfterSaleForm({ storeId, product }: Props) {
       <div>
         <h2 className="text-lg font-bold">Après le paiement</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Ce que voit le client une fois le paiement confirmé. Il reçoit aussi un e-mail avec son lien d&apos;accès.
+          Ce que voit le client sur sa page d&apos;accès, une fois le paiement confirmé.
         </p>
       </div>
       <FormError message={state.error} />

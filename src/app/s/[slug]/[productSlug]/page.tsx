@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatFCFA, initials } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
-// Page publique d'un produit. Le paiement Mobile Money arrive en phase 3.
+// Page publique d'un produit.
 
 async function getProduct(slug: string, productSlug: string) {
   const product = await prisma.product.findFirst({
@@ -127,15 +127,19 @@ export default async function ProductPage({ params }: PageProps<"/s/[slug]/[prod
               <p className="mt-1 text-sm text-slate-500">Prix suggéré : {formatFCFA(product.price)}</p>
             )}
 
-            <button
-              type="button"
-              disabled
-              className="mt-6 w-full rounded-2xl px-6 py-4 text-base font-bold text-white opacity-60"
-              style={{ background: store.color }}
-            >
-              {product.ctaLabel}
-            </button>
-            <p className="mt-2 text-center text-xs text-slate-500">Le paiement en ligne arrive très bientôt sur SADO.</p>
+            {preview ? (
+              <p className="mt-6 rounded-2xl bg-slate-100 px-6 py-4 text-center text-sm font-semibold text-slate-500">
+                Publiez le produit pour activer le bouton « {product.ctaLabel} ».
+              </p>
+            ) : (
+              <Link
+                href={`/s/${store.slug}/${product.slug}/checkout`}
+                className="mt-6 block w-full rounded-2xl px-6 py-4 text-center text-base font-bold text-white transition hover:opacity-90"
+                style={{ background: store.color }}
+              >
+                {product.ctaLabel}
+              </Link>
+            )}
 
             <ul className="mt-6 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
               <li className="flex items-center gap-3">
