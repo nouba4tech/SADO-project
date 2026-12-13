@@ -43,7 +43,7 @@ const features = [
 ];
 
 const faqs = [
-  { q: "Combien coûte SADO ?", a: "L'inscription et la boutique sont gratuites. SADO prend une commission uniquement quand vous vendez." },
+  { q: "Combien coûte SADO ?", a: "L'inscription et la boutique sont gratuites. SADO prélève 7 % sur chaque vente, rien d'autre : pas d'abonnement, pas de frais cachés." },
   { q: "Mes clients doivent-ils créer un compte ?", a: "Non. Ils renseignent leur nom, e-mail et téléphone, paient, et reçoivent leur produit." },
   { q: "Puis-je vendre en dehors du Tchad ?", a: "Oui. Votre boutique est accessible partout ; les paiements se font en FCFA." },
   { q: "Que puis-je vendre ?", a: "Tout produit numérique légal (ebooks, formations, templates, fichiers) et vos services." },

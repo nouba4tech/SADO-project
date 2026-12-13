@@ -1,6 +1,6 @@
-// Schéma de données SADO.
-// Développement : SQLite (fichier prisma/dev.db). Production : passer le
-// provider à "postgresql" et DATABASE_URL vers la base hébergée.
+// Schéma de données SADO (PostgreSQL, hébergé sur Neon).
+// DATABASE_URL : connexion "pooled" utilisée par l'application.
+// DATABASE_URL_UNPOOLED : connexion directe utilisée par les migrations.
 // Tous les montants sont des entiers en FCFA (XAF), sans centimes.
 
 generator client {
@@ -8,8 +8,9 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
 }
 
 enum Role {

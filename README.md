@@ -1,25 +1,62 @@
 # SADO
 
 Plateforme tchadienne de vente de produits digitaux (ebooks, formations, templates, services),
-payés par Mobile Money.
+payés par Mobile Money. SADO prélève 7 % sur chaque vente.
 
-## Démarrer en local
+## Mettre en ligne sur Vercel
+
+1. **Importer le projet** : sur [vercel.com/new](https://vercel.com/new), connectez votre compte GitHub
+   et importez le dépôt `nouba4tech/SADO-project`. Ne lancez pas encore le déploiement si Vercel
+   le propose : il faut d'abord la base de données (étape 2). S'il est déjà parti et a échoué, c'est normal.
+2. **Créer la base** : dans le projet Vercel, onglet **Storage** → **Create Database** → **Neon**
+   (offre gratuite), région la plus proche (Europe, par exemple Francfort), puis **Connect** au projet.
+   Vercel ajoute automatiquement `DATABASE_URL` et `DATABASE_URL_UNPOOLED`.
+3. **Ajouter la clé secrète** : onglet **Settings** → **Environment Variables** → ajouter
+   `AUTH_SECRET` avec une longue chaîne aléatoire. Pour en générer une :
+
+   ```powershell
+   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+   ```
+
+4. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
+   (`prisma migrate deploy`), puis compile le site.
+
+Chaque `git push` sur `main` redéploie ensuite le site automatiquement.
+
+## Développer en local
+
+1. Copier `.env.example` en `.env`.
+2. Dans Neon (console.neon.tech, ou via Vercel → Storage → votre base → **.env.local**), copier les
+   deux adresses `DATABASE_URL` et `DATABASE_URL_UNPOOLED` dans `.env`. Idéalement, créez une
+   branche Neon `dev` pour ne pas toucher aux données réelles.
+3. Remplir `AUTH_SECRET` (commande ci-dessus).
+4. Lancer :
 
 ```powershell
 npm install
-copy .env.example .env      # puis remplir AUTH_SECRET avec une longue chaîne aléatoire
-npx prisma db push          # crée la base SQLite prisma/dev.db
+npx prisma migrate deploy
 npm run dev
 ```
 
 L'application tourne sur http://localhost:3000.
 
+## Modifier la base de données
+
+Après un changement dans `prisma/schema.prisma` :
+
+```powershell
+npx prisma migrate dev --name description-du-changement
+```
+
+Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique au déploiement suivant.
+
 ## Technique
 
 - Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4
-- Prisma : SQLite en développement, PostgreSQL en production (changer `provider` dans `prisma/schema.prisma`)
+- Prisma + PostgreSQL (Neon)
 - Sessions : cookie httpOnly signé (HMAC), voir `src/lib/session.ts`
-- Montants : entiers en FCFA (XAF)
+- Montants : entiers en FCFA (XAF). Commission : `src/lib/commission.ts` (7 % par défaut,
+  modifiable via la table `PlatformSetting`, clé `commission_percent`)
 
 ## Structure
 
@@ -27,11 +64,4 @@ L'application tourne sur http://localhost:3000.
 - `src/app/(auth)` : inscription, connexion, déconnexion
 - `src/app/dashboard` : espace vendeur (liste des boutiques, création, tableau de bord par boutique)
 - `src/app/s/[slug]` : vitrine publique d'une boutique
-- `src/lib` : accès base, session, garde d'accès, formatage
-
-## Compte de test (développement uniquement)
-
-Créé dans la base locale pendant les tests :
-
-- E-mail : `vendeur.test@sado.test`
-- Mot de passe : `Sado-9a615514b2bc`
+- `src/lib` : accès base, session, garde d'accès, commission, formatage

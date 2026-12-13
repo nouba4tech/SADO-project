@@ -12,7 +12,7 @@ export default async function RegisterPage() {
   return (
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Créez votre compte</h1>
-      <p className="mt-2 text-slate-500">Gratuit. Vous ne payez une commission que lorsque vous vendez.</p>
+      <p className="mt-2 text-slate-500">Gratuit. SADO prélève seulement 7 % sur chaque vente.</p>
       <div className="mt-8">
         <RegisterForm />
       </div>
