@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireStoreOwner } from "@/lib/auth";
 import type { FormState } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 
 export async function addMember(storeId: string, _: FormState, formData: FormData): Promise<FormState> {
   const { user } = await requireStoreOwner(storeId);
@@ -13,6 +14,8 @@ export async function addMember(storeId: string, _: FormState, formData: FormDat
 
   const email = z.string().trim().toLowerCase().email().safeParse(raw);
   if (!email.success) return fail("Adresse e-mail invalide.");
+  // Empêche de tester des adresses à la chaîne pour savoir qui a un compte.
+  if (!(await allow("team", user.id, 20, 60 * 60))) return fail(TOO_MANY);
   const member = await prisma.user.findUnique({ where: { email: email.data }, select: { id: true, name: true } });
   if (!member) return fail("Aucun compte SADO avec cette adresse. Demandez à la personne de s'inscrire d'abord.");
   if (member.id === user.id) return fail("Vous êtes déjà propriétaire de cette boutique.");

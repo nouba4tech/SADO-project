@@ -1,8 +1,9 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { accessibleBy, getCurrentUser } from "@/lib/auth";
+import { accessibleBy, getCurrentUser, needsEmailCheck } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 import { UPLOAD_RULES, uploadFolder } from "@/lib/uploads";
 
 // Délivre au navigateur un jeton d'upload Vercel Blob, limité au produit
@@ -19,15 +20,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le stockage de fichiers n'est pas configuré (BLOB_READ_WRITE_TOKEN)." }, { status: 503 });
   }
 
-  const body = (await request.json()) as HandleUploadBody;
-
   try {
+    const body = (await request.json()) as HandleUploadBody;
     const result = await handleUpload({
       body,
       request,
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const user = await getCurrentUser();
         if (!user) throw new Error("Connectez-vous pour envoyer un fichier.");
+        if (needsEmailCheck(user)) throw new Error("Confirmez d'abord votre adresse e-mail.");
+        if (!(await allow("upload", user.id, 100, 60 * 60))) throw new Error(TOO_MANY);
 
         const payload = payloadSchema.parse(JSON.parse(clientPayload ?? "{}"));
         const productId = payload.kind === "logo" ? "" : payload.productId;

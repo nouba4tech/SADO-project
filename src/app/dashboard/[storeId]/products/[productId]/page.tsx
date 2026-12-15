@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { AfterSaleForm } from "./after-sale-form";
 import { CoverUploader } from "./cover-uploader";
 import { FilesManager } from "./files-manager";
+import { commissionNote } from "@/lib/commission";
 import { GeneralForm } from "./general-form";
 import { ProductActions } from "./product-actions";
 
@@ -102,7 +103,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
       </nav>
 
       <div className="mt-6">
-        {tab === "general" && <GeneralForm storeId={storeId} storeSlug={store.slug} product={product} />}
+        {tab === "general" && <GeneralForm storeId={storeId} storeSlug={store.slug} product={product} note={await commissionNote()} />}
 
         {tab === "media" && (
           <section className="card p-6">

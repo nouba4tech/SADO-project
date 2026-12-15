@@ -1,23 +1,38 @@
 import { cache } from "react";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "./prisma";
-import { readSessionUserId } from "./session";
+import { emailConfigured } from "./email";
+import { readSession } from "./session";
 
 // Couche d'accès : toute page ou action protégée passe par ces fonctions.
 
-export const getCurrentUser = cache(async () => {
-  const userId = await readSessionUserId();
-  if (!userId) return null;
-  return prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, name: true, email: true, role: true },
-  });
-});
+export const getSession = cache(readSession);
+
+export async function getCurrentUser() {
+  return (await getSession())?.user ?? null;
+}
+
+// Adresse jamais confirmée : exigé seulement si SADO peut envoyer des e-mails.
+export function needsEmailCheck(user: { emailVerifiedAt: Date | null }) {
+  return !user.emailVerifiedAt && emailConfigured();
+}
 
 export async function requireUser() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  if (needsEmailCheck(user)) redirect("/verify-email");
   return user;
+}
+
+const FRESH_MS = 15 * 60 * 1000;
+
+// Actions sensibles (argent, e-mail, double authentification) : le mot de passe doit
+// avoir été saisi depuis moins de 15 minutes, sinon on le redemande.
+export async function requireFreshAuth(next: string) {
+  const user = await requireUser();
+  const session = (await getSession())!;
+  if (Date.now() - session.confirmedAt.getTime() > FRESH_MS) redirect(`/confirm?next=${encodeURIComponent(next)}`);
+  return { user, sessionId: session.id };
 }
 
 // Filtre Prisma : boutiques dont l'utilisateur est propriétaire ou membre de l'équipe.
@@ -46,9 +61,11 @@ export async function requireStoreOwner(storeId: string) {
   return access;
 }
 
-// Équipe SADO (rôle ADMIN, attribué avec "npm run make-admin").
+// Équipe SADO (rôle ADMIN, attribué avec "npm run make-admin"). La double
+// authentification est obligatoire pour ces comptes.
 export async function requireAdmin() {
   const user = await requireUser();
   if (user.role !== "ADMIN") notFound();
+  if (!user.twoFactor) redirect("/dashboard/account?required=2fa");
   return user;
 }

@@ -2,10 +2,11 @@
 
 import { useActionState } from "react";
 import { Field, FormError, SubmitButton } from "@/components/form";
-import { login, type AuthState } from "../actions";
+import type { FormState } from "@/lib/forms";
+import { login } from "../actions";
 
 export function LoginForm({ next }: { next?: string }) {
-  const [state, action] = useActionState<AuthState, FormData>(login, {});
+  const [state, action] = useActionState<FormState, FormData>(login, {});
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormError message={state.error} />

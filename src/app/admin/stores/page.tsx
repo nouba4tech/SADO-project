@@ -1,8 +1,11 @@
 import { PAGE_SIZE, PageHeader, Pagination, SearchBox, pageNumber, searchText } from "@/components/dashboard-ui";
+import { ActionButton } from "@/components/action-button";
 import { requireAdmin } from "@/lib/auth";
 import { formatDate, formatFCFA } from "@/lib/format";
 import { countedSales } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
+import { restoreStore } from "../actions";
+import { SuspendForm } from "../forms";
 
 export default async function AdminStoresPage({ searchParams }: PageProps<"/admin/stores">) {
   await requireAdmin();
@@ -46,6 +49,7 @@ export default async function AdminStoresPage({ searchParams }: PageProps<"/admi
                   <span className="block truncate text-slate-500">
                     {s.owner.name} · {s.owner.email}
                   </span>
+                  {s.suspendedAt && <span className="block text-xs font-semibold text-flame">Suspendue : {s.suspendedReason}</span>}
                 </span>
                 <span className="text-xs text-slate-500">
                   créée le {formatDate(s.createdAt)} · {s._count.products} produit{s._count.products > 1 ? "s" : ""}
@@ -56,6 +60,11 @@ export default async function AdminStoresPage({ searchParams }: PageProps<"/admi
                     {stat?._count ?? 0} vente{(stat?._count ?? 0) > 1 ? "s" : ""}
                   </span>
                 </span>
+                {s.suspendedAt ? (
+                  <ActionButton action={restoreStore.bind(null, s.id)} className="text-xs font-semibold text-brand hover:underline">Rétablir</ActionButton>
+                ) : (
+                  <SuspendForm storeId={s.id} />
+                )}
               </li>
             );
           })}

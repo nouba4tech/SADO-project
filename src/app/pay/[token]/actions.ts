@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 async function findOrder(token: string) {
   return prisma.order.findUnique({
     where: { accessToken: String(token) },
-    select: { id: true, status: true, storeId: true, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
+    select: { id: true, status: true, storeId: true, store: { select: { suspendedAt: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
   });
 }
 
@@ -32,6 +32,7 @@ export async function retryPayment(token: string, _: FormState, formData: FormDa
   const order = await findOrder(token);
   if (!order) redirect("/");
   if (order.status === "COMPLETED") redirect(`/access/${token}`);
+  if (order.store.suspendedAt) return { error: "Cette boutique n'accepte plus de commandes." };
   const mode = paymentMode();
   if (mode === "simulation" || (mode === "sandbox" && !canPayWithTestMoney(await canManageStore(order.storeId)))) {
     return { error: "Le paiement en ligne n'est pas encore ouvert." };

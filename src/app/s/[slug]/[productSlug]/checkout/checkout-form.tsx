@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { BadgePercent, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
@@ -201,6 +202,11 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
         <Lock size={12} /> Paiement sécurisé par SADO. Vos données ne sont jamais revendues.
+      </p>
+      <p className="text-center text-xs text-slate-500">
+        En commandant, vous acceptez les{" "}
+        <Link href="/conditions-de-vente" target="_blank" className="font-semibold underline">conditions de vente</Link> et la{" "}
+        <Link href="/confidentialite" target="_blank" className="font-semibold underline">politique de confidentialité</Link>.
       </p>
     </form>
   );

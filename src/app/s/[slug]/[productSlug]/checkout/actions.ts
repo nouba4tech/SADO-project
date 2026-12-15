@@ -3,6 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { clientInfo } from "@/lib/client-info";
 import { formValues, phoneSchema } from "@/lib/forms";
 import { completeOrder, createOrder } from "@/lib/orders";
 import { canManageStore } from "@/lib/auth";
@@ -10,6 +11,7 @@ import { startPayment } from "@/lib/gateway";
 import { PAYMENT_METHODS, canPayWithTestMoney, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { findPromotion } from "@/lib/promotions";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 import { SOURCE_COOKIE, countryFrom } from "@/lib/visits";
 
 export type CheckoutState = {
@@ -30,17 +32,19 @@ const customerSchema = z.object({
 // Bouton « Appliquer » du code promo : calcule la réduction à afficher.
 export async function checkPromoCode(productId: string, code: string): Promise<{ error?: string; code?: string; discount?: number }> {
   const product = await prisma.product.findFirst({
-    where: { id: String(productId), status: "PUBLISHED" },
+    where: { id: String(productId), status: "PUBLISHED", store: { suspendedAt: null } },
     select: { id: true, storeId: true, pricingType: true, price: true },
   });
   if (!product) return { error: "Ce produit n'est plus disponible." };
+  // Empêche de deviner les codes promo à la chaîne.
+  if (!(await allow("promo", (await clientInfo()).ip, 30, 10 * 60))) return { error: TOO_MANY };
   const result = await findPromotion(product, String(code).slice(0, 40));
   return result.promo ? { code: result.promo.code, discount: result.discount } : { error: result.error };
 }
 
 export async function startCheckout(productId: string, _: CheckoutState, formData: FormData): Promise<CheckoutState> {
   const product = await prisma.product.findFirst({
-    where: { id: productId, status: "PUBLISHED" },
+    where: { id: String(productId), status: "PUBLISHED", store: { suspendedAt: null } },
     select: { id: true, name: true, storeId: true, pricingType: true, price: true, minPrice: true },
   });
   if (!product) return { error: "Ce produit n'est plus disponible." };
@@ -86,6 +90,13 @@ export async function startCheckout(productId: string, _: CheckoutState, formDat
   if (due > 0 && !method) fieldErrors.paymentMethod = "Choisissez un moyen de paiement.";
 
   if (!customer.success || Object.keys(fieldErrors).length > 0) return { fieldErrors, values };
+
+  // Large par connexion (beaucoup de clients partagent la même adresse chez un opérateur mobile), stricte par client.
+  const permitted = await Promise.all([
+    allow("checkout-ip", (await clientInfo()).ip, 120, 10 * 60),
+    allow("checkout", customer.data.email, 12, 60 * 60),
+  ]);
+  if (permitted.includes(false)) return { error: TOO_MANY, values };
 
   const source = values.source?.slice(0, 60) || (await cookies()).get(SOURCE_COOKIE)?.value.slice(0, 60) || null;
   const order = await createOrder({

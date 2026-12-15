@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, PackageOpen, Store } from "lucide-react";
+import { LegalLinks } from "@/components/legal-links";
 import { TrackVisit } from "@/components/track-visit";
 import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
@@ -13,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 
 async function getStore(slug: string) {
   return prisma.store.findUnique({
-    where: { slug },
+    where: { slug, suspendedAt: null },
     include: {
       products: {
         where: { status: "PUBLISHED" },
@@ -26,7 +27,7 @@ async function getStore(slug: string) {
 
 export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const store = await prisma.store.findUnique({ where: { slug }, select: { name: true, description: true } });
+  const store = await prisma.store.findUnique({ where: { slug, suspendedAt: null }, select: { name: true, description: true } });
   return store ? { title: store.name, description: store.description ?? undefined } : {};
 }
 
@@ -124,6 +125,7 @@ export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">)
         <Link href="/" className="font-bold text-brand">
           SADO
         </Link>
+        <LegalLinks buyer />
       </footer>
     </div>
   );

@@ -18,7 +18,7 @@ type Product = {
   ctaLabel: string;
 };
 
-export function GeneralForm({ storeId, storeSlug, product }: { storeId: string; storeSlug: string; product: Product }) {
+export function GeneralForm({ storeId, storeSlug, product, note }: { storeId: string; storeSlug: string; product: Product; note: string }) {
   const [state, action] = useActionState<ProductFormState, FormData>(updateProductGeneral.bind(null, storeId, product.id), {});
   const errors = state.fieldErrors ?? {};
   // Après une erreur, on réaffiche la saisie ; sinon les valeurs enregistrées.
@@ -65,7 +65,7 @@ export function GeneralForm({ storeId, storeSlug, product }: { storeId: string; 
 
       <section className="card space-y-5 p-6">
         <h2 className="text-lg font-bold">Prix</h2>
-        <PricingFields defaults={v ?? pricingDefaults(product)} errors={errors} />
+        <PricingFields defaults={v ?? pricingDefaults(product)} errors={errors} note={note} />
       </section>
 
       <section className="card space-y-5 p-6">

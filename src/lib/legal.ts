@@ -1,0 +1,21 @@
+import "server-only";
+import { LEGAL_FIELDS, type LegalInfo } from "./legal-fields";
+import { prisma } from "./prisma";
+
+export { LEGAL_FIELDS, type LegalInfo };
+
+const KEY = "legal_info";
+
+export async function getLegalInfo(): Promise<LegalInfo> {
+  const setting = await prisma.platformSetting.findUnique({ where: { key: KEY } });
+  let saved: Record<string, unknown> = {};
+  try {
+    saved = JSON.parse(setting?.value ?? "{}");
+  } catch {}
+  return Object.fromEntries(LEGAL_FIELDS.map((f) => [f.id, String(saved[f.id] ?? "")])) as LegalInfo;
+}
+
+export async function saveLegalInfo(info: LegalInfo) {
+  const value = JSON.stringify(info);
+  await prisma.platformSetting.upsert({ where: { key: KEY }, create: { key: KEY, value }, update: { value } });
+}

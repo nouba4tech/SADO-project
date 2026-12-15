@@ -27,7 +27,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form action={action} className="space-y-5" noValidate>
       <FormError message={state.error} />
       <Field label="Nouveau mot de passe" name="password" type="password" autoComplete="new-password" required hint="8 caractères minimum." error={state.fieldErrors?.password} />
-      <SubmitButton>Enregistrer et me connecter</SubmitButton>
+      <SubmitButton>Enregistrer</SubmitButton>
     </form>
   );
 }
@@ -47,6 +47,7 @@ export function ChangePasswordForm() {
   const [state, action] = useActionState<FormState, FormData>(changePassword, {});
   return (
     <form action={action} className="space-y-4" noValidate>
+      <FormError message={state.error} />
       <Field label="Mot de passe actuel" name="current" type="password" required autoComplete="current-password" error={state.fieldErrors?.current} />
       <Field label="Nouveau mot de passe" name="password" type="password" required autoComplete="new-password" hint="8 caractères minimum." error={state.fieldErrors?.password} />
       <SubmitButton className="btn-primary">Changer le mot de passe</SubmitButton>

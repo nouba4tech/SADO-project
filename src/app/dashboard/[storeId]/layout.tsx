@@ -31,7 +31,15 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/da
             </div>
           </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+          {store.suspendedAt && (
+            <p role="alert" className="mb-6 rounded-xl border border-flame/20 bg-flame-50 px-4 py-3 text-sm font-medium text-flame">
+              Boutique suspendue par l&apos;équipe SADO : elle n&apos;est plus visible et les ventes et retraits sont bloqués.
+              {store.suspendedReason && <> Motif : {store.suspendedReason}.</>}
+            </p>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

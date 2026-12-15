@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import { Contact, LegalPage, companyName } from "@/components/legal-page";
+import { getLegalInfo } from "@/lib/legal";
+
+export const metadata: Metadata = { title: "Politique de confidentialité" };
+
+export default async function PrivacyPage() {
+  const info = await getLegalInfo();
+  return (
+    <LegalPage
+      title="Politique de confidentialité"
+      updated="15 décembre 2026"
+      intro={<>Cette page explique quelles données {companyName(info)} traite, pourquoi, et quels sont vos droits, notamment au titre de la loi tchadienne n° 007/PR/2015 sur la protection des données à caractère personnel.</>}
+      sections={[
+        { title: "Données des vendeurs", body: [
+          "Nom, adresse e-mail, mot de passe (enregistré sous forme illisible), informations de la boutique, numéro Mobile Money de retrait, ventes et retraits.",
+          "Pour la sécurité : appareils connectés, adresses IP et journal des actions sensibles.",
+        ] },
+        { title: "Données des acheteurs", body: ["Prénom, nom, e-mail, téléphone, pays estimé, commandes et avis. Elles servent à encaisser le paiement, livrer le produit et vous assister. Elles sont transmises au vendeur concerné. Si une commande n'est pas terminée, un seul e-mail de rappel peut être envoyé automatiquement."] },
+        { title: "Données des visiteurs", body: ["Pages de boutique vues, pays estimé et site d'origine, rattachés à un numéro aléatoire. Ces statistiques servent au vendeur et ne contiennent ni votre nom ni votre adresse IP."] },
+        { title: "Cookies", body: ["SADO utilise uniquement ses propres cookies : connexion des vendeurs (30 jours), étape de double authentification (10 minutes), numéro de visiteur (30 jours) et origine de la visite (7 jours). Aucun cookie publicitaire, aucun traceur d'une autre société."] },
+        { title: "Qui reçoit les données ?", body: [
+          "Uniquement les prestataires nécessaires au service : Vercel (hébergement du site et des fichiers), Neon (base de données), Resend (envoi des e-mails), ainsi que le prestataire de paiement et les opérateurs Mobile Money. Certains sont situés hors du Tchad.",
+          "Lorsque vous choisissez un mot de passe, SADO vérifie qu'il ne figure pas dans une fuite connue, sans jamais le transmettre. Les données ne sont jamais vendues.",
+        ] },
+        { title: "Durée de conservation", body: ["Compte : jusqu'à sa suppression. Commandes et paiements : aussi longtemps que l'exigent la comptabilité et l'accès des acheteurs à leurs achats. Journal de sécurité : 1 an. Statistiques de visite : environ 2 ans. Appareils connectés : 30 jours après la connexion."] },
+        { title: "Sécurité", body: ["Connexion chiffrée, mots de passe illisibles même pour nous, double authentification, limitation des tentatives et accès restreints. Aucun système n'étant infaillible, nous prévenons les personnes concernées en cas de fuite de leurs données."] },
+        { title: "Vos droits", body: [
+          "Vous pouvez demander l'accès à vos données, leur correction, leur suppression, ou vous opposer à leur utilisation. Les vendeurs peuvent télécharger leurs données et supprimer leur compte depuis « Mon compte ».",
+          <>Pour toute demande, contactez-nous <Contact info={info} />. Vous pouvez aussi saisir l&apos;autorité tchadienne compétente en matière de protection des données (ANSICE).</>,
+        ] },
+      ]}
+    />
+  );
+}

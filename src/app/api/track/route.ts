@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { canManageStore } from "@/lib/auth";
+import { ipFrom } from "@/lib/client-info";
 import { prisma } from "@/lib/prisma";
+import { allow } from "@/lib/rate-limit";
 import { SOURCE_COOKIE, VISITOR_COOKIE, countryFrom, visitSource } from "@/lib/visits";
 
 const schema = z.object({
@@ -22,6 +24,7 @@ export async function POST(request: NextRequest) {
 
   const done = new NextResponse(null, { status: 204 });
   if (BOTS.test(request.headers.get("user-agent") ?? "")) return done;
+  if (!(await allow("track", ipFrom(request.headers), 600, 10 * 60))) return done;
 
   const store = await prisma.store.findUnique({
     where: { id: storeId },

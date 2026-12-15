@@ -37,7 +37,7 @@ function render({ heading, lines, action, color = "#036BF0" }: Email) {
 export async function sendEmail(email: Email): Promise<boolean> {
   if (!emailConfigured()) return false;
   try {
-    const response = await fetch("https://api.resend.com/emails", {
+    const response = await fetch(`${process.env.RESEND_API_URL ?? "https://api.resend.com"}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({

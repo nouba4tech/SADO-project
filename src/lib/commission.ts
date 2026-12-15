@@ -1,3 +1,4 @@
+import { formatFCFA } from "./format";
 import { prisma } from "./prisma";
 
 // Commission SADO : un pourcentage retiré de chaque vente, avant le versement au vendeur.
@@ -23,4 +24,12 @@ export function splitSale(total: number, commissionPercent: number) {
 export async function setCommissionPercent(percent: number) {
   const value = String(percent);
   await prisma.platformSetting.upsert({ where: { key: SETTING_KEY }, create: { key: SETTING_KEY, value }, update: { value } });
+}
+
+// 7.5 -> "7,5 %"
+export const formatPercent = (percent: number) => `${String(percent).replace(".", ",")}\u00a0%`;
+
+export async function commissionNote() {
+  const percent = await getCommissionPercent();
+  return `SADO prélève ${formatPercent(percent)} sur chaque vente : pour un produit à ${formatFCFA(10_000)}, vous recevez ${formatFCFA(splitSale(10_000, percent).sellerAmount)}.`;
 }

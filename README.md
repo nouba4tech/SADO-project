@@ -25,7 +25,8 @@ payés par Mobile Money. SADO prélève 7 % sur chaque vente.
    commandes non payées en paniers abandonnés et relance les clients par e-mail.
 6. **E-mails** (facultatif mais conseillé) : créer un compte sur [resend.com](https://resend.com), vérifier votre
    domaine, puis ajouter `RESEND_API_KEY` et `EMAIL_FROM` (ex : `SADO <bonjour@votre-domaine.td>`). Sans cela, pas de
-   reçu par e-mail, de relance ni de « mot de passe oublié ».
+   reçu par e-mail, de relance, de « mot de passe oublié », de code par e-mail ni d'alerte de sécurité. Dès que
+   les deux valeurs sont là, chaque compte doit confirmer son adresse avec un code à 6 chiffres.
 7. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
    (`prisma migrate deploy`), puis compile le site.
 
@@ -38,6 +39,9 @@ Inscrivez-vous sur le site, puis, avec un `.env` local qui pointe vers la base d
 ```powershell
 npm run make-admin -- votre@adresse.com
 ```
+
+La double authentification est obligatoire pour les administrateurs : SADO la demande au premier accès.
+Téléphone et codes de secours perdus : `npm run make-admin -- votre@adresse.com --reset-2fa`.
 
 Le menu du compte affiche alors **Administration** (`/admin`) : suivi des retraits, boutiques, commission, marge,
 état des services.
@@ -77,7 +81,7 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 - Prisma + PostgreSQL (Neon)
 - Fichiers : Vercel Blob, envoyés directement depuis le navigateur (`src/app/api/upload/route.ts`
   délivre un jeton limité au produit du vendeur). Couverture : 5 Mo, fichiers : 500 Mo.
-- Sessions : cookie httpOnly signé (HMAC), voir `src/lib/session.ts`
+- Sessions : jeton aléatoire en cookie httpOnly, empreinte en base, révocable (`src/lib/session.ts`)
 - Montants : entiers en FCFA (XAF). Commission : `src/lib/commission.ts` (7 % par défaut,
   modifiable via la table `PlatformSetting`, clé `commission_percent`)
 
@@ -108,6 +112,24 @@ La clé réelle doit être créée par un membre Owner, Finance ou Approver, sin
 de l'argent ; l'équilibre est vers 10,1 % (Airtel) et 8,2 % (Moov). `/admin` affiche la marge nette.
 
 Le code propre au prestataire est dans `src/lib/monerails.ts` ; la logique est dans `gateway.ts` et `withdrawals.ts`.
+
+## Sécurité
+
+- **Connexion** : double authentification par application ou par e-mail, 10 codes de secours, tentatives limitées
+  (`src/lib/rate-limit.ts`), mots de passe divulgués refusés, alerte e-mail sur nouvel appareil.
+- **Compte** (`/dashboard/account`) : appareils connectés, journal, export des données, suppression du compte.
+- **Actions sensibles** (retrait, numéro de retrait, e-mail, double authentification, commission) : le mot de passe est
+  redemandé s'il date de plus de 15 minutes (`requireFreshAuth` dans `src/lib/auth.ts`).
+- **Navigateur** : CSP avec jeton par requête (`src/proxy.ts`), autres en-têtes dans `next.config.ts`. Tout nouveau
+  service externe appelé depuis le navigateur doit être ajouté à la CSP.
+- **Modération** : `/admin/stores` permet de suspendre une boutique (vitrine, ventes et retraits bloqués).
+- `AUTH_SECRET` chiffre aussi les clés des applications d'authentification : le changer oblige ces comptes à utiliser un
+  code de secours, puis à réactiver la double authentification. Les codes de secours en dépendent également : prévoyez
+  `--reset-2fa` pour les administrateurs.
+- **Limite connue** : le stockage Vercel Blob est public. L'adresse d'un fichier est impossible à deviner et n'est donnée
+  qu'après achat, mais un acheteur peut la partager.
+
+Textes légaux : `src/app/(legal)`. L'identité de l'entreprise se saisit dans `/admin`.
 
 ## Structure
 

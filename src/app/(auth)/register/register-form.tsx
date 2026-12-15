@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Field, FormError, SubmitButton } from "@/components/form";
-import { register, type AuthState } from "../actions";
+import type { FormState } from "@/lib/forms";
+import { register } from "../actions";
 
 export function RegisterForm() {
-  const [state, action] = useActionState<AuthState, FormData>(register, {});
+  const [state, action] = useActionState<FormState, FormData>(register, {});
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormError message={state.error} />
@@ -38,6 +40,11 @@ export function RegisterForm() {
         error={state.fieldErrors?.password}
       />
       <SubmitButton>Créer mon compte</SubmitButton>
+      <p className="text-center text-xs text-slate-500">
+        En créant un compte, vous acceptez les{" "}
+        <Link href="/conditions" target="_blank" className="font-semibold underline">conditions d&apos;utilisation</Link> et la{" "}
+        <Link href="/confidentialite" target="_blank" className="font-semibold underline">politique de confidentialité</Link>.
+      </p>
     </form>
   );
 }

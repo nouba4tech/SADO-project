@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { issuesToFields, type FormState } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 
 const schema = z.object({
   rating: z.coerce.number("Choisissez une note.").int().min(1, "Choisissez une note.").max(5),
@@ -17,6 +18,7 @@ export async function saveReview(token: string, productId: string, _: FormState,
     select: { customerId: true, customer: { select: { firstName: true, lastName: true } }, store: { select: { slug: true } } },
   });
   if (!order) return { error: "Vous ne pouvez pas noter ce produit." };
+  if (!(await allow("review", String(token), 10, 60 * 60))) return { error: TOO_MANY };
 
   const parsed = schema.safeParse({ rating: formData.get("rating") ?? 0, comment: String(formData.get("comment") ?? "") });
   if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error) };

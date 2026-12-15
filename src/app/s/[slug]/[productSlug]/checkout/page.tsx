@@ -15,7 +15,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const { slug, productSlug } = await params;
   const sp = await searchParams;
   const product = await prisma.product.findFirst({
-    where: { slug: productSlug, status: "PUBLISHED", store: { slug } },
+    where: { slug: productSlug, status: "PUBLISHED", store: { slug, suspendedAt: null } },
     include: { store: { select: { name: true, slug: true, color: true, logoUrl: true } } },
   });
   if (!product) notFound();

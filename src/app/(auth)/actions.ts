@@ -1,82 +1,146 @@
 "use server";
 
-import bcrypt from "bcryptjs";
+import type { User } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getCurrentUser, getSession, needsEmailCheck } from "@/lib/auth";
+import { checkCode, sendCode } from "@/lib/auth-codes";
+import { clientInfo } from "@/lib/client-info";
+import { formValues, issuesToFields, type FormState } from "@/lib/forms";
+import { safeNext } from "@/lib/links";
+import { checkPassword, hashPassword, passwordProblem } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
-import { createSession, deleteSession } from "@/lib/session";
+import { TOO_MANY, allow, clearLimit } from "@/lib/rate-limit";
+import { logLogin } from "@/lib/security-events";
+import { createSession, deleteSession, readPendingLogin, startPendingLogin } from "@/lib/session";
+import { checkSecondFactor } from "@/lib/two-factor";
 
-export type AuthState = {
-  error?: string;
-  fieldErrors?: Partial<Record<"name" | "email" | "password", string>>;
-  values?: { name?: string; email?: string };
-};
+const email = z.string().trim().toLowerCase().email("Adresse e-mail invalide.").max(160, "Adresse trop longue.");
+const registerSchema = z.object({ name: z.string().trim().min(2, "Entrez votre nom complet.").max(80, "80 caractères maximum."), email });
+const loginSchema = z.object({ email, password: z.string().min(1, "Entrez votre mot de passe.").max(200) });
 
-const registerSchema = z.object({
-  name: z.string().trim().min(2, "Entrez votre nom complet.").max(80),
-  email: z.string().trim().toLowerCase().email("Adresse e-mail invalide."),
-  password: z.string().min(8, "8 caractères minimum.").max(128),
-});
-
-const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Adresse e-mail invalide."),
-  password: z.string().min(1, "Entrez votre mot de passe."),
-});
-
-function fieldErrors(error: z.ZodError): AuthState["fieldErrors"] {
-  const out: AuthState["fieldErrors"] = {};
-  for (const issue of error.issues) {
-    const key = issue.path[0] as keyof NonNullable<AuthState["fieldErrors"]>;
-    out[key] ??= issue.message;
-  }
-  return out;
+// Les mots de passe et les codes ne repartent jamais vers le navigateur.
+function safeValues(formData: FormData) {
+  const values = formValues(formData);
+  delete values.password;
+  delete values.code;
+  return values;
 }
 
-// N'accepte que des chemins internes pour éviter les redirections vers un autre site.
-function safeNext(value: FormDataEntryValue | null): string | null {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : null;
-}
-
-export async function register(_: AuthState, formData: FormData): Promise<AuthState> {
-  const raw = {
-    name: String(formData.get("name") ?? ""),
-    email: String(formData.get("email") ?? ""),
-    password: String(formData.get("password") ?? ""),
-  };
-  const parsed = registerSchema.safeParse(raw);
-  const values = { name: raw.name, email: raw.email };
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
-
-  const exists = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-  if (exists) return { fieldErrors: { email: "Un compte existe déjà avec cette adresse." }, values };
-
-  const user = await prisma.user.create({
-    data: {
-      name: parsed.data.name,
-      email: parsed.data.email,
-      passwordHash: await bcrypt.hash(parsed.data.password, 10),
-    },
-  });
+// Dernière étape commune : ouvre la session, puis fait confirmer l'adresse si besoin.
+async function finishLogin(user: User, next: unknown): Promise<never> {
   await createSession(user.id);
-  redirect("/dashboard/new");
+  await logLogin(user);
+  if (needsEmailCheck(user)) {
+    await sendCode(user.id, "VERIFY_EMAIL", user.email);
+    redirect("/verify-email");
+  }
+  redirect(safeNext(next) ?? "/dashboard");
 }
 
-export async function login(_: AuthState, formData: FormData): Promise<AuthState> {
-  const raw = {
-    email: String(formData.get("email") ?? ""),
-    password: String(formData.get("password") ?? ""),
-  };
-  const parsed = loginSchema.safeParse(raw);
-  const values = { email: raw.email };
-  if (!parsed.success) return { fieldErrors: fieldErrors(parsed.error), values };
+export async function register(_: FormState, formData: FormData): Promise<FormState> {
+  const values = safeValues(formData);
+  const password = String(formData.get("password") ?? "");
+  const parsed = registerSchema.safeParse({ name: values.name ?? "", email: values.email ?? "" });
+  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error), values };
+
+  const { ip } = await clientInfo();
+  if (!(await allow("register", ip, 20, 60 * 60))) return { error: TOO_MANY, values };
+  const problem = await passwordProblem(password, [parsed.data.name, parsed.data.email]);
+  if (problem) return { fieldErrors: { password: problem }, values };
+
+  const passwordHash = await hashPassword(password);
+  let user: User;
+  try {
+    user = await prisma.user.create({ data: { ...parsed.data, passwordHash } });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "P2002") throw error;
+    return { fieldErrors: { email: "Un compte existe déjà avec cette adresse." }, values };
+  }
+  return finishLogin(user, "/dashboard/new");
+}
+
+export async function login(_: FormState, formData: FormData): Promise<FormState> {
+  const values = safeValues(formData);
+  const parsed = loginSchema.safeParse({ email: values.email ?? "", password: String(formData.get("password") ?? "") });
+  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error), values };
+
+  // Trois limites : par compte et connexion, par connexion, et par compte toutes connexions confondues.
+  const { ip } = await clientInfo();
+  const pair = `${parsed.data.email}|${ip}`;
+  const allowed = await Promise.all([
+    allow("login", pair, 8, 15 * 60),
+    allow("login-ip", ip, 100, 15 * 60),
+    allow("login-email", parsed.data.email, 60, 60 * 60),
+  ]);
+  if (allowed.includes(false)) return { error: TOO_MANY, values };
 
   const user = await prisma.user.findUnique({ where: { email: parsed.data.email } });
-  const valid = user && (await bcrypt.compare(parsed.data.password, user.passwordHash));
-  if (!user || !valid) return { error: "E-mail ou mot de passe incorrect.", values };
+  if (!(await checkPassword(parsed.data.password, user?.passwordHash)) || !user) return { error: "E-mail ou mot de passe incorrect.", values };
+  await clearLimit("login", pair);
 
-  await createSession(user.id);
-  redirect(safeNext(formData.get("next")) ?? "/dashboard");
+  if (!user.twoFactor) return finishLogin(user, values.next);
+  await startPendingLogin(user);
+  if (user.twoFactor === "EMAIL") await sendCode(user.id, "TWO_FACTOR", user.email);
+  const next = safeNext(values.next);
+  redirect(`/login/verify${next ? `?next=${encodeURIComponent(next)}` : ""}`);
+}
+
+// Deuxième étape de la connexion.
+export async function verifyLogin(next: string | null, _: FormState, formData: FormData): Promise<FormState> {
+  const user = await readPendingLogin();
+  if (!user) return { error: "Cette connexion a expiré. Recommencez depuis la page de connexion." };
+  const error = await checkSecondFactor(user.id, String(formData.get("code") ?? ""));
+  if (error) return { fieldErrors: { code: error } };
+  return finishLogin(user, next);
+}
+
+export async function resendLoginCode(): Promise<FormState> {
+  const user = await readPendingLogin();
+  if (user?.twoFactor !== "EMAIL") return { error: "Cette connexion a expiré." };
+  const error = await sendCode(user.id, "TWO_FACTOR", user.email);
+  return error ? { error } : { success: "Nouveau code envoyé." };
+}
+
+export async function verifyEmail(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!user.emailVerifiedAt) {
+    const confirmed = await checkCode(user.id, "VERIFY_EMAIL", String(formData.get("code") ?? "").replace(/\s/g, ""));
+    if (confirmed !== user.email) return { fieldErrors: { code: "Code incorrect ou expiré." } };
+    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+  }
+  redirect("/dashboard");
+}
+
+export async function resendVerifyCode(): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (!user || user.emailVerifiedAt) return { error: "Cette adresse est déjà confirmée." };
+  const error = await sendCode(user.id, "VERIFY_EMAIL", user.email);
+  return error ? { error } : { success: "Code envoyé. Pensez à regarder vos spams." };
+}
+
+// Ressaisie du mot de passe avant une action sensible (voir requireFreshAuth).
+export async function confirmIdentity(next: string | null, _: FormState, formData: FormData): Promise<FormState> {
+  const session = await getSession();
+  if (!session) redirect("/login");
+  if (!(await allow("confirm", session.user.id, 10, 15 * 60))) return { error: TOO_MANY };
+  const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: session.user.id }, select: { passwordHash: true } });
+  if (!(await checkPassword(String(formData.get("password") ?? "").slice(0, 200), passwordHash))) return { fieldErrors: { password: "Mot de passe incorrect." } };
+  if (session.user.twoFactor) {
+    const error = await checkSecondFactor(session.user.id, String(formData.get("code") ?? ""));
+    if (error) return { fieldErrors: { code: error } };
+  }
+  await clearLimit("confirm", session.user.id);
+  await prisma.session.updateMany({ where: { id: session.id }, data: { confirmedAt: new Date() } });
+  redirect(safeNext(next) ?? "/dashboard");
+}
+
+export async function sendConfirmCode(): Promise<FormState> {
+  const user = await getCurrentUser();
+  if (user?.twoFactor !== "EMAIL") return { error: "Aucun code par e-mail sur ce compte." };
+  const error = await sendCode(user.id, "TWO_FACTOR", user.email);
+  return error ? { error } : { success: "Code envoyé." };
 }
 
 export async function logout() {

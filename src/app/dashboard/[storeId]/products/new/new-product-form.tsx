@@ -6,7 +6,7 @@ import { Field, FormError, SubmitButton } from "@/components/form";
 import { createProduct, type ProductFormState } from "../actions";
 import { PricingFields, TypeField } from "../product-fields";
 
-export function NewProductForm({ storeId }: { storeId: string }) {
+export function NewProductForm({ storeId, note }: { storeId: string; note: string }) {
   const [state, action] = useActionState<ProductFormState, FormData>(createProduct.bind(null, storeId), {});
   const errors = state.fieldErrors ?? {};
   const values = state.values ?? {};
@@ -26,7 +26,7 @@ export function NewProductForm({ storeId }: { storeId: string }) {
 
       <section className="card space-y-5 p-6">
         <h2 className="text-lg font-bold">2. Fixez votre prix</h2>
-        <PricingFields defaults={values} errors={errors} />
+        <PricingFields defaults={values} errors={errors} note={note} />
       </section>
 
       <div className="flex justify-end">

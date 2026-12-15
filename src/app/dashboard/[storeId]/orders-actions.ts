@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireStore } from "@/lib/auth";
 import { loadOrder, sendAccessEmail, sendRecoveryEmail } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 
 type Result = { error?: string; success?: string };
 
@@ -11,6 +12,7 @@ export async function resendAccessEmail(storeId: string, orderId: string): Promi
   await requireStore(storeId);
   const order = await loadOrder(orderId);
   if (!order || order.storeId !== storeId || order.status !== "COMPLETED") return { error: "Vente introuvable." };
+  if (!(await allow("access-email", orderId, 3, 60 * 60))) return { error: TOO_MANY };
   return (await sendAccessEmail(order)) ? { success: "E-mail envoyé." } : { error: "L'e-mail n'a pas pu être envoyé." };
 }
 

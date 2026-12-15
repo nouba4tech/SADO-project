@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireStore } from "@/lib/auth";
+import { TOO_MANY, allow } from "@/lib/rate-limit";
 import { formValues, issuesToFields, type FormState } from "@/lib/forms";
 import { prisma } from "@/lib/prisma";
 import { WEBHOOK_EVENTS } from "@/lib/webhook-events";
@@ -55,6 +56,7 @@ export async function testWebhook(storeId: string, id: string) {
   await requireStore(storeId);
   const webhook = await prisma.webhook.findFirst({ where: { id, storeId } });
   if (!webhook) return { error: "Webhook introuvable." };
+  if (!(await allow("webhook-test", storeId, 20, 10 * 60))) return { error: TOO_MANY };
   const result = await deliverWebhook(webhook, "test", { message: "Ceci est un test envoyé depuis SADO." });
   revalidatePath(`/dashboard/${storeId}/automations`);
   if (result.ok) return { success: `Reçu (code ${result.status}).` };

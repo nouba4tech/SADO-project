@@ -77,7 +77,7 @@ export function pricingDefaults(p: { pricingType: string; price: number; compare
 
 const amountProps = { inputMode: "numeric" as const, autoComplete: "off", placeholder: "0" };
 
-export function PricingFields({ defaults, errors }: { defaults?: PricingDefaults; errors: Record<string, string> }) {
+export function PricingFields({ defaults, errors, note }: { defaults?: PricingDefaults; errors: Record<string, string>; note: string }) {
   const [pricingType, setPricingType] = useState<PricingType>((defaults?.pricingType as PricingType) || "FIXED");
 
   return (
@@ -130,7 +130,7 @@ export function PricingFields({ defaults, errors }: { defaults?: PricingDefaults
 
       {pricingType !== "FREE" && (
         <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          SADO prélève 7 % sur chaque vente : pour un produit à 10 000 FCFA, vous recevez 9 300 FCFA.
+          {note}
         </p>
       )}
     </div>

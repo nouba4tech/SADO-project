@@ -68,40 +68,125 @@ enum DiscountType {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique
-  phone        String?
-  passwordHash String
-  role         Role          @default(USER)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  stores       Store[]
-  memberships  StoreMember[]
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  phone           String?
+  passwordHash    String
+  role            Role             @default(USER)
+  // Adresse confirmée par un code reçu par e-mail.
+  emailVerifiedAt DateTime?
+  // Double authentification. Vide : désactivée.
+  twoFactor       TwoFactorMethod?
+  // Clé de l'application d'authentification, chiffrée (src/lib/crypto.ts).
+  totpSecret      String?
+  // Dernier code accepté : un code ne sert qu'une fois.
+  totpLastStep    Int?
+  // Empreintes des codes de secours restants.
+  recoveryCodes   String[]         @default([])
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  stores          Store[]
+  memberships     StoreMember[]
+  sessions        Session[]
+  authCodes       AuthCode[]
+  securityEvents  SecurityEvent[]
+}
+
+enum TwoFactorMethod {
+  APP
+  EMAIL
+}
+
+// Appareil connecté. Le cookie contient un jeton aléatoire, la base seulement son empreinte.
+model Session {
+  id          String   @id @default(cuid())
+  tokenHash   String   @unique
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device      String
+  ip          String?
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  // Dernière saisie du mot de passe : exigée récente pour les actions sensibles.
+  confirmedAt DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+enum CodePurpose {
+  VERIFY_EMAIL
+  CHANGE_EMAIL
+  TWO_FACTOR
+}
+
+// Code à 6 chiffres envoyé par e-mail : un seul actif par usage.
+model AuthCode {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose   CodePurpose
+  codeHash  String
+  // Adresse à laquelle le code a été envoyé.
+  email     String
+  attempts  Int         @default(0)
+  expiresAt DateTime
+
+  @@unique([userId, purpose])
+  @@index([expiresAt])
+}
+
+// Journal de sécurité (connexions, changements sensibles, actions d'administration).
+model SecurityEvent {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  detail    String?
+  device    String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+// Compteurs anti-abus, partagés entre toutes les instances du serveur.
+model RateLimit {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 model Store {
-  id             String   @id @default(cuid())
-  name           String
-  slug           String   @unique
-  description    String?
-  logoUrl        String?
-  color          String   @default("#036BF0")
-  country        String   @default("TD")
-  currency       String   @default("XAF")
-  contactEmail   String?
-  contactPhone   String?
-  whatsapp       String?
-  facebook       String?
-  instagram      String?
-  tiktok         String?
-  linkedin       String?
-  showReviews    Boolean  @default(true)
-  recoveryEmails Boolean  @default(true)
-  ownerId        String
-  owner          User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  id              String    @id @default(cuid())
+  name            String
+  slug            String    @unique
+  description     String?
+  logoUrl         String?
+  color           String    @default("#036BF0")
+  country         String    @default("TD")
+  currency        String    @default("XAF")
+  contactEmail    String?
+  contactPhone    String?
+  whatsapp        String?
+  facebook        String?
+  instagram       String?
+  tiktok          String?
+  linkedin        String?
+  showReviews     Boolean   @default(true)
+  recoveryEmails  Boolean   @default(true)
+  // Boutique fermée par l'équipe SADO : plus de vitrine, de vente ni de retrait.
+  suspendedAt     DateTime?
+  suspendedReason String?
+  ownerId         String
+  owner           User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   products     Product[]
   customers    Customer[]

@@ -83,5 +83,14 @@ export async function GET(request: Request) {
       if (skip === 0 && (await sendRecoveryEmail(order))) emails++;
     }
   }
+
+  // Ménage : rien n'est gardé plus longtemps que ce qu'annonce la politique de confidentialité.
+  const expired = { lt: new Date(now) };
+  const daysAgo = (days: number) => ({ lt: new Date(now - days * 24 * HOUR) });
+  await prisma.session.deleteMany({ where: { expiresAt: expired } });
+  await prisma.authCode.deleteMany({ where: { expiresAt: expired } });
+  await prisma.rateLimit.deleteMany({ where: { resetAt: expired } });
+  await prisma.securityEvent.deleteMany({ where: { createdAt: daysAgo(365) } });
+  await prisma.pageView.deleteMany({ where: { createdAt: daysAgo(760) } });
   return NextResponse.json({ abandoned, emails });
 }

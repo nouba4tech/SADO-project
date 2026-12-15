@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { keyedHash, safeEqual } from "./crypto";
 import { prisma } from "./prisma";
 
 // Lien de réinitialisation valable 1 heure. La signature dépend du mot de passe
@@ -7,23 +7,18 @@ import { prisma } from "./prisma";
 
 const LIFETIME_MS = 60 * 60 * 1000;
 
-function sign(userId: string, expires: string, passwordHash: string) {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.length < 32) throw new Error("AUTH_SECRET manquant ou trop court (32 caractères minimum).");
-  return createHmac("sha256", secret).update(`password-reset:${userId}:${expires}:${passwordHash}`).digest("base64url");
-}
+type ResetUser = { id: string; email: string; passwordHash: string };
 
-export function createResetToken(user: { id: string; passwordHash: string }) {
+const sign = (user: ResetUser, expires: string) => keyedHash("password-reset", `${user.id}:${expires}:${user.email}:${user.passwordHash}`);
+
+export function createResetToken(user: ResetUser) {
   const expires = String(Date.now() + LIFETIME_MS);
-  return `${user.id}.${expires}.${sign(user.id, expires, user.passwordHash)}`;
+  return `${user.id}.${expires}.${sign(user, expires)}`;
 }
 
 export async function verifyResetToken(token: string) {
   const [userId, expires, signature] = token.split(".");
   if (!userId || !expires || !signature || !(Number(expires) > Date.now())) return null;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, passwordHash: true } });
-  if (!user) return null;
-  const expected = Buffer.from(sign(user.id, expires, user.passwordHash));
-  const given = Buffer.from(signature);
-  return expected.length === given.length && timingSafeEqual(expected, given) ? user : null;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, passwordHash: true, emailVerifiedAt: true } });
+  return user && safeEqual(signature, sign(user, expires)) ? user : null;
 }

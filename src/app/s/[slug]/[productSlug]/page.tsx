@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarCheck, Download, FileText, MessageCircle, ShieldCheck, Smartphone, Store, Zap } from "lucide-react";
+import { LegalLinks } from "@/components/legal-links";
 import { Stars } from "@/components/stars";
 import { TrackVisit } from "@/components/track-visit";
 import { canManageStore } from "@/lib/auth";
@@ -14,7 +15,7 @@ import { prisma } from "@/lib/prisma";
 
 async function getProduct(slug: string, productSlug: string) {
   const product = await prisma.product.findFirst({
-    where: { slug: productSlug, store: { slug } },
+    where: { slug: productSlug, store: { slug, suspendedAt: null } },
     include: {
       store: { select: { id: true, name: true, slug: true, color: true, logoUrl: true, whatsapp: true, showReviews: true } },
       _count: { select: { files: true } },
@@ -30,7 +31,7 @@ async function getProduct(slug: string, productSlug: string) {
 export async function generateMetadata({ params }: PageProps<"/s/[slug]/[productSlug]">): Promise<Metadata> {
   const { slug, productSlug } = await params;
   const product = await prisma.product.findFirst({
-    where: { slug: productSlug, status: "PUBLISHED", store: { slug } },
+    where: { slug: productSlug, status: "PUBLISHED", store: { slug, suspendedAt: null } },
     select: { name: true, description: true, coverUrl: true, store: { select: { name: true } } },
   });
   if (!product) return {};
@@ -214,6 +215,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         <Link href="/" className="font-bold text-brand">
           SADO
         </Link>
+        <LegalLinks buyer />
       </footer>
     </div>
   );

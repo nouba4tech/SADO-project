@@ -17,7 +17,9 @@ import {
   Wallet,
 } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { LegalLinks } from "@/components/legal-links";
 import { getCurrentUser } from "@/lib/auth";
+import { formatPercent, getCommissionPercent } from "@/lib/commission";
 
 const categories = [
   { label: "Ebooks & guides", icon: BookOpen },
@@ -42,15 +44,15 @@ const features = [
   { title: "Statistiques claires", text: "Visites, ventes, clients : vous savez ce qui marche.", icon: BarChart3 },
 ];
 
-const faqs = [
-  { q: "Combien coûte SADO ?", a: "L'inscription et la boutique sont gratuites. SADO prélève 7 % sur chaque vente, rien d'autre : pas d'abonnement, pas de frais cachés." },
+const faqs = (commission: string) => [
+  { q: "Combien coûte SADO ?", a: `L'inscription et la boutique sont gratuites. SADO prélève ${commission} sur chaque vente, rien d'autre : pas d'abonnement, pas de frais cachés.` },
   { q: "Mes clients doivent-ils créer un compte ?", a: "Non. Ils renseignent leur nom, e-mail et téléphone, paient, et reçoivent leur produit." },
   { q: "Puis-je vendre en dehors du Tchad ?", a: "Oui. Votre boutique est accessible partout ; les paiements se font en FCFA." },
   { q: "Que puis-je vendre ?", a: "Tout produit numérique légal (ebooks, formations, templates, fichiers) et vos services." },
 ];
 
 export default async function Home() {
-  const user = await getCurrentUser();
+  const [user, percent] = await Promise.all([getCurrentUser(), getCommissionPercent()]);
   const cta = user ? { href: "/dashboard", label: "Mon tableau de bord" } : { href: "/register", label: "Créer ma boutique" };
 
   return (
@@ -205,7 +207,7 @@ export default async function Home() {
         <section id="faq" className="mx-auto max-w-3xl scroll-mt-24 px-6 py-24">
           <h2 className="text-center text-4xl font-extrabold tracking-tight">Questions fréquentes</h2>
           <div className="mt-10 space-y-3">
-            {faqs.map((faq) => (
+            {faqs(formatPercent(percent)).map((faq) => (
               <details key={faq.q} className="card group p-5 open:shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold">
                   {faq.q}
@@ -236,6 +238,7 @@ export default async function Home() {
       <footer className="border-t border-slate-100">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500 sm:flex-row">
           <Logo />
+          <LegalLinks />
           <p>© {new Date().getFullYear()} SADO · Fait avec fierté au Tchad 🇹🇩</p>
         </div>
       </footer>

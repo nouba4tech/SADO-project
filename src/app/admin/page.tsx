@@ -4,10 +4,12 @@ import { PageHeader } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
 import { getCommissionPercent } from "@/lib/commission";
 import { emailConfigured } from "@/lib/email";
-import { formatFCFA, formatNumber } from "@/lib/format";
+import { formatDateTime, formatFCFA, formatNumber } from "@/lib/format";
+import { getLegalInfo } from "@/lib/legal";
+import { eventLabel } from "@/lib/security-events";
 import { countedSales, paymentMode, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
-import { CommissionForm } from "./forms";
+import { CommissionForm, LegalForm } from "./forms";
 
 export default async function AdminPage() {
   await requireAdmin();
@@ -24,6 +26,10 @@ export default async function AdminPage() {
     prisma.$queryRaw<{ reference: string; phone: string; amount: number }[]>`
       SELECT o."reference", p."phone", p."amount" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
       WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
+  ]);
+  const [legal, journal] = await Promise.all([
+    getLegalInfo(),
+    prisma.securityEvent.findMany({ where: { type: { startsWith: "ADMIN_" } }, orderBy: { createdAt: "desc" }, take: 10, include: { user: { select: { name: true } } } }),
   ]);
   const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
   const services = [
@@ -90,6 +96,23 @@ export default async function AdminPage() {
           </ul>
         </section>
       </div>
+      <section className="card mt-6 p-6">
+        <h2 className="text-lg font-bold">Informations légales</h2>
+        <p className="mb-4 mt-1 text-sm text-slate-600">Affichées dans les mentions légales, les conditions et la politique de confidentialité.</p>
+        <LegalForm info={legal} />
+      </section>
+      <section className="card mt-6 p-6">
+        <h2 className="text-lg font-bold">Journal de l&apos;administration</h2>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm">
+          {journal.map((e) => (
+            <li key={e.id} className="py-2.5">
+              <span className="font-semibold">{eventLabel(e.type)}</span>{e.detail && <> · {e.detail}</>}
+              <span className="block text-xs text-slate-500">{formatDateTime(e.createdAt)} · {e.user.name}</span>
+            </li>
+          ))}
+          {journal.length === 0 && <li className="py-2.5 text-slate-500">Aucune action pour le moment.</li>}
+        </ul>
+      </section>
     </div>
   );
 }
