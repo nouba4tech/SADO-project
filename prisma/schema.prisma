@@ -224,8 +224,42 @@ model Order {
 
   items        OrderItem[]
   transactions Transaction[]
+  payments     Payment[]
 
   @@index([storeId, status, createdAt])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+// Une tentative de paiement Mobile Money chez le prestataire. Une commande peut
+// en avoir plusieurs (échec puis nouvel essai), mais une seule en cours à la fois.
+// L'id sert de clé d'idempotence et de référence chez le prestataire.
+model Payment {
+  id         String        @id @default(cuid())
+  orderId    String
+  order      Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  externalId String?       @unique
+  status     PaymentStatus @default(PENDING)
+  test       Boolean       @default(false)
+  amount     Int
+  provider   String
+  phone      String
+  // Frais du prestataire, connus une fois le paiement réussi.
+  fee        Int?
+  // Ce que le client doit faire : valider sur son téléphone, saisir un code, suivre un lien.
+  actionType String?
+  actionUssd String?
+  actionUrl  String?
+  error      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  @@index([orderId])
+  @@index([status, createdAt])
 }
 
 model OrderItem {
@@ -271,8 +305,17 @@ model Withdrawal {
   note        String?
   processedAt DateTime?
   test        Boolean           @default(false)
+  // Versement automatique chez le prestataire.
+  externalId  String?           @unique
+  fee         Int?
+  // Numéro d'essai : il ne change que si l'essai précédent est refusé avec certitude.
+  attempt     Int               @default(1)
+  lastTryAt   DateTime?
+  lastError   String?
   createdAt   DateTime          @default(now())
   transaction Transaction?
+
+  @@index([status, createdAt])
 }
 
 model PayoutMethod {

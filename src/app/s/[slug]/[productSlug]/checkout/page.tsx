@@ -45,7 +45,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
             {!paymentsAreLive() && (
               <div className="mt-3 flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
                 <FlaskConical size={14} className="mt-0.5 shrink-0" />
-                SADO est en phase de test : le paiement est simulé, aucun argent réel n&apos;est débité.
+                SADO est en phase de test : aucun argent réel n&apos;est débité.
               </div>
             )}
             <div className="h-6" />

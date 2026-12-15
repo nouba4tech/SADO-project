@@ -39,7 +39,7 @@ Inscrivez-vous sur le site, puis, avec un `.env` local qui pointe vers la base d
 npm run make-admin -- votre@adresse.com
 ```
 
-Le menu du compte affiche alors **Administration** (`/admin`) : retraits à traiter, boutiques, commission,
+Le menu du compte affiche alors **Administration** (`/admin`) : suivi des retraits, boutiques, commission, marge,
 état des services.
 
 ## Développer en local
@@ -81,31 +81,33 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 - Montants : entiers en FCFA (XAF). Commission : `src/lib/commission.ts` (7 % par défaut,
   modifiable via la table `PlatformSetting`, clé `commission_percent`)
 
-## Paiements (mode test)
+## Paiements
 
-Tant que l'agrégateur de paiement n'est pas branché (phase 6), le paiement est **simulé** :
-aucun argent ne circule. Parcours : page produit → `/s/<boutique>/<produit>/checkout` →
-`/pay/<jeton>` (paiement simulé) → `/access/<jeton>` (page d'accès de l'acheteur, téléchargements).
+Paiements et retraits sont automatiques, via [Monerails](https://docs.monerails.com) (Airtel Money et Moov Money au Tchad).
+Une seule variable décide du mode :
 
-- Par sécurité, seul le **vendeur connecté** peut valider un paiement simulé sur sa propre boutique :
-  un visiteur ne peut pas récupérer les fichiers gratuitement. Les produits gratuits restent
-  accessibles à tous.
-- Tout ce qui vient d'un paiement simulé est marqué `test` en base et porte une étiquette « Test ».
-- Pour une démonstration ouverte à tous, ajouter `PAYMENT_SIMULATION_PUBLIC=true` dans Vercel.
-- À la validation : la commande passe en `COMPLETED` et une transaction `SALE` est créée pour le
-  vendeur (montant moins 7 %), retirable après 3 jours (`src/lib/orders.ts`).
-- Les fichiers ne sont servis qu'après paiement, via `/access/<jeton>/download/<fichier>`.
+| `MONERAILS_API_KEY` | Mode | Effet |
+| --- | --- | --- |
+| absente | simulation | aucun argent ; seul le vendeur connecté peut simuler un paiement sur sa boutique |
+| `mr_test_…` | bac à sable | vraies requêtes, argent fictif ; réservé au vendeur connecté |
+| `mr_live_…` | réel | les clients paient, les vendeurs sont versés ; l'argent fictif ne compte plus |
 
-### Brancher l'agrégateur (phase 6)
+La clé réelle doit être créée par un membre Owner, Finance ou Approver, sinon les versements sont refusés.
 
-1. Lancer le paiement depuis `/pay/<jeton>` (`src/app/pay/[token]`).
-2. À la confirmation de l'agrégateur (webhook vérifié), appeler `completeOrder(id, référence)` ou `failOrder(id)`.
-   `completeOrder` peut être rappelé sans risque : la vente n'est créditée qu'une fois.
-3. Seulement ensuite, mettre `PAYMENT_MODE=live` dans Vercel : la simulation est coupée, et l'argent fictif ne
-   compte plus dans les soldes, les statistiques et les retraits.
+- **Paiement** : la commande envoie la demande sur le téléphone du client, `/pay/<jeton>` suit le résultat, puis ouvre
+  `/access/<jeton>`. En cas d'échec, le client réessaie, avec un autre numéro s'il veut.
+- **Confirmation** : le webhook `/api/payments/monerails` s'enregistre tout seul au premier paiement. Il ne sert que de
+  signal : le statut, le montant et la référence sont toujours relus auprès du prestataire avant de livrer.
+- **Retrait** : versé dès la demande. Versement refusé : le montant revient au solde. Solde du prestataire insuffisant :
+  nouvel essai chaque jour, ou tout de suite depuis `/admin/withdrawals`.
+- Une vente crée une transaction `SALE` (montant moins la commission), retirable après 3 jours.
+- L'argent fictif est marqué `test` et n'est jamais versé en mode réel.
+- `PAYMENT_SIMULATION_PUBLIC=true` ouvre les paiements fictifs à tous les visiteurs (démonstration).
 
-Les retraits sont versés à la main : le vendeur demande, un administrateur envoie l'argent par Mobile Money
-puis marque le retrait comme versé. Un refus rend le montant au solde.
+**Frais relevés au Tchad** : encaissement 7 % (Airtel) ou 5 % (Moov), versement 3,5 %. Avec 7 % de commission, SADO perd
+de l'argent ; l'équilibre est vers 10,1 % (Airtel) et 8,2 % (Moov). `/admin` affiche la marge nette.
+
+Le code propre au prestataire est dans `src/lib/monerails.ts` ; la logique est dans `gateway.ts` et `withdrawals.ts`.
 
 ## Structure
 

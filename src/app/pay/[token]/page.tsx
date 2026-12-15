@@ -5,9 +5,10 @@ import { AlertTriangle, Clock, FlaskConical, Smartphone } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { canManageStore } from "@/lib/auth";
 import { formatFCFA } from "@/lib/format";
-import { canSimulatePayment, paymentMethodLabel, paymentsAreLive } from "@/lib/payments";
+import { canPayWithTestMoney, paymentMethodLabel, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { PayButtons } from "./pay-buttons";
+import { PaymentPanel } from "./payment-panel";
 
 export const metadata: Metadata = { title: "Paiement", robots: { index: false } };
 
@@ -17,6 +18,7 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
     where: { accessToken: token },
     include: {
       items: { select: { productName: true } },
+      payments: { orderBy: { createdAt: "desc" }, take: 1 },
       customer: { select: { firstName: true, phone: true } },
       store: { select: { name: true, slug: true, color: true, whatsapp: true } },
     },
@@ -24,9 +26,11 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
   if (!order) notFound();
   if (order.status === "COMPLETED") redirect(`/access/${token}`);
 
-  const canSimulate = canSimulatePayment(await canManageStore(order.storeId));
+  const mode = paymentMode();
+  const canPay = mode === "live" || canPayWithTestMoney(await canManageStore(order.storeId));
+  const payment = order.payments[0] ?? null;
+  const gateway = mode !== "simulation" && canPay;
   const failed = order.status === "FAILED";
-  const isCard = order.paymentProvider === "CARD";
 
   return (
     <div className="min-h-screen bg-canvas px-4 py-10">
@@ -48,14 +52,14 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
           </div>
 
           <div className="space-y-5 p-6">
-            {!paymentsAreLive() && (
+            {mode !== "live" && (
               <div className="flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
                 <FlaskConical size={14} className="mt-0.5 shrink-0" />
-                Mode test : ce paiement est simulé, aucun argent n&apos;est débité.
+                {mode === "sandbox" ? "Mode test : aucun argent n'est débité. Utilisez le numéro 235 00 00 00 01." : "Mode test : ce paiement est simulé, aucun argent n'est débité."}
               </div>
             )}
 
-            {failed ? (
+            {gateway ? null : failed ? (
               <div className="flex items-start gap-3 rounded-2xl border border-flame/20 bg-flame-50 p-4 text-sm text-flame">
                 <AlertTriangle size={18} className="mt-0.5 shrink-0" />
                 <p>
@@ -66,19 +70,29 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
               <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm">
                 <Smartphone size={20} className="mt-0.5 shrink-0 text-slate-500" />
                 <p>
-                  {isCard ? (
-                    <>Paiement par <strong>carte bancaire</strong>.</>
-                  ) : (
-                    <>
-                      Une demande de paiement <strong>{paymentMethodLabel(order.paymentProvider)}</strong> est envoyée au{" "}
-                      <strong>{order.customer.phone}</strong>. Validez-la avec votre code secret sur votre téléphone.
-                    </>
-                  )}
+                  Paiement <strong>{paymentMethodLabel(order.paymentProvider)}</strong> avec le numéro <strong>{order.customer.phone}</strong>.
                 </p>
               </div>
             )}
 
-            {canSimulate ? (
+            {gateway ? (
+              <PaymentPanel
+                token={token}
+                color={order.store.color}
+                provider={payment?.provider ?? order.paymentProvider ?? "AIRTEL_MONEY"}
+                phone={payment?.phone ?? order.customer.phone}
+                payment={
+                  payment && {
+                    id: payment.id,
+                    pending: payment.status === "PENDING",
+                    action: payment.actionType,
+                    ussd: payment.actionUssd,
+                    url: payment.actionUrl,
+                    error: payment.error,
+                  }
+                }
+              />
+            ) : canPay ? (
               <PayButtons token={token} color={order.store.color} retry={failed} />
             ) : (
               <div className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-600">

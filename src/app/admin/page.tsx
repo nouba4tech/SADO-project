@@ -5,21 +5,29 @@ import { requireAdmin } from "@/lib/auth";
 import { getCommissionPercent } from "@/lib/commission";
 import { emailConfigured } from "@/lib/email";
 import { formatFCFA, formatNumber } from "@/lib/format";
-import { countedSales, paymentsAreLive } from "@/lib/payments";
+import { countedSales, paymentMode, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { CommissionForm } from "./forms";
 
 export default async function AdminPage() {
   await requireAdmin();
-  const [users, stores, sales, pending, percent] = await Promise.all([
+  const mode = paymentMode();
+  const [users, stores, sales, pending, percent, collected, paidOut, duplicates] = await Promise.all([
     prisma.user.count(),
     prisma.store.count(),
     prisma.order.aggregate({ where: { status: "COMPLETED", ...countedSales() }, _count: true, _sum: { total: true, fees: true } }),
     prisma.withdrawal.aggregate({ where: { status: "PENDING", ...countedSales() }, _count: true, _sum: { amount: true } }),
     getCommissionPercent(),
+    prisma.payment.aggregate({ where: { status: "SUCCEEDED", ...countedSales() }, _sum: { fee: true } }),
+    prisma.withdrawal.aggregate({ where: { status: "CONFIRMED", ...countedSales() }, _sum: { fee: true } }),
+    // Client débité deux fois pour la même commande : à rembourser.
+    prisma.$queryRaw<{ reference: string; phone: string; amount: number }[]>`
+      SELECT o."reference", p."phone", p."amount" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
+      WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
   ]);
+  const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
   const services = [
-    { label: "Paiements réels", ok: paymentsAreLive(), off: "mode test" },
+    { label: "Paiements réels (Monerails)", ok: mode === "live", off: mode === "sandbox" ? "bac à sable" : "simulation" },
     { label: "E-mails (Resend)", ok: emailConfigured(), off: "non configurés" },
     { label: "Stockage de fichiers (Blob)", ok: Boolean(process.env.BLOB_READ_WRITE_TOKEN), off: "non configuré" },
     { label: "Relances automatiques", ok: Boolean(process.env.CRON_SECRET), off: "CRON_SECRET manquant" },
@@ -30,17 +38,19 @@ export default async function AdminPage() {
       <PageHeader title="Administration" description="Vue d'ensemble de la plateforme." />
       {!paymentsAreLive() && (
         <p className="mt-6 flex items-start gap-2 rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">
-          <FlaskConical size={16} className="mt-0.5 shrink-0" /> Mode test : les montants sont fictifs. Ne versez aucun argent réel aux vendeurs.
+          <FlaskConical size={16} className="mt-0.5 shrink-0" /> Mode test : les montants sont fictifs, aucun argent ne circule.
         </p>
       )}
-      <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
           ["Vendeurs inscrits", formatNumber(users)],
           ["Boutiques", formatNumber(stores)],
           ["Ventes", formatNumber(sales._count)],
           ["Volume des ventes", formatFCFA(sales._sum.total ?? 0)],
           ["Commissions SADO", formatFCFA(sales._sum.fees ?? 0)],
-          [`Retraits à traiter (${pending._count})`, formatFCFA(pending._sum.amount ?? 0)],
+          ["Frais du prestataire", formatFCFA(gatewayFees)],
+          ["Marge nette SADO", formatFCFA((sales._sum.fees ?? 0) - gatewayFees)],
+          [`Retraits en cours (${pending._count})`, formatFCFA(pending._sum.amount ?? 0)],
         ].map(([label, value]) => (
           <div key={label} className="card p-5">
             <dt className="text-sm font-semibold text-slate-600">{label}</dt>
@@ -48,8 +58,20 @@ export default async function AdminPage() {
           </div>
         ))}
       </dl>
+      {duplicates.length > 0 && (
+        <section className="mt-6 rounded-2xl border border-flame/20 bg-flame-50 p-5 text-sm text-flame">
+          <h2 className="font-bold">Clients débités deux fois, à rembourser</h2>
+          <ul className="mt-2 space-y-1">
+            {duplicates.map((d, i) => (
+              <li key={i}>
+                {d.reference} · {d.phone} · {formatFCFA(d.amount)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {pending._count > 0 && (
-        <Link href="/admin/withdrawals" className="btn-primary mt-4">Traiter les retraits</Link>
+        <Link href="/admin/withdrawals?status=pending" className="btn-outline mt-4">Voir les retraits en cours</Link>
       )}
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <section className="card p-6">

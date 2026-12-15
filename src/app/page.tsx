@@ -34,7 +34,7 @@ const steps = [
 ];
 
 const features = [
-  { title: "Paiement Mobile Money", text: "Airtel Money, Moov Money et carte bancaire, en FCFA.", icon: Smartphone },
+  { title: "Paiement Mobile Money", text: "Airtel Money et Moov Money, en FCFA.", icon: Smartphone },
   { title: "Livraison automatique", text: "Le client reçoit son lien de téléchargement sécurisé dès le paiement.", icon: Download },
   { title: "Retraits rapides", text: "Retirez vos gains vers votre numéro Mobile Money.", icon: Wallet },
   { title: "Votre boutique", text: "Votre nom, votre couleur, vos produits, une adresse à partager.", icon: Store },

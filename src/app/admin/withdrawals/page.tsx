@@ -1,74 +1,73 @@
-import { Wallet } from "lucide-react";
+import { RefreshCw, Wallet } from "lucide-react";
+import { ActionButton } from "@/components/action-button";
 import { Badge, EmptyState, FilterTabs, PAGE_SIZE, PageHeader, Pagination, TestBadge, pageNumber } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
 import { formatDateTime, formatFCFA } from "@/lib/format";
-import { paymentsAreLive, payoutLabel } from "@/lib/payments";
+import { payoutLabel } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
-import { WithdrawalForm } from "../forms";
+import { retryWithdrawal } from "../actions";
 
 export default async function AdminWithdrawalsPage({ searchParams }: PageProps<"/admin/withdrawals">) {
   await requireAdmin();
   const sp = await searchParams;
-  const done = sp.status === "done";
+  const pending = sp.status === "pending";
   const page = pageNumber(sp.page);
-  const where = done ? { status: { not: "PENDING" as const } } : { status: "PENDING" as const };
+  const where = pending ? { status: "PENDING" as const } : {};
   const [count, list] = await Promise.all([
     prisma.withdrawal.count({ where }),
     prisma.withdrawal.findMany({
       where,
-      orderBy: { createdAt: done ? "desc" : "asc" },
+      orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      include: { store: { select: { name: true, slug: true, owner: { select: { name: true, email: true } } } } },
+      include: { store: { select: { name: true, owner: { select: { name: true, email: true } } } } },
     }),
   ]);
 
   return (
     <div>
-      <PageHeader title="Retraits" description="Envoyez l'argent par Mobile Money, puis marquez le retrait comme versé.">
+      <PageHeader title="Retraits" description="Les versements partent automatiquement. Un versement bloqué est réessayé tout seul.">
         <FilterTabs
-          active={done ? "done" : "pending"}
+          active={pending ? "pending" : "all"}
           tabs={[
-            { key: "pending", label: "À traiter", href: "/admin/withdrawals" },
-            { key: "done", label: "Traités", href: "/admin/withdrawals?status=done" },
+            { key: "all", label: "Tous", href: "/admin/withdrawals" },
+            { key: "pending", label: "En cours", href: "/admin/withdrawals?status=pending" },
           ]}
         />
       </PageHeader>
       {list.length === 0 ? (
-        <EmptyState icon={Wallet} title={done ? "Aucun retrait traité" : "Aucun retrait à traiter"} text="Les demandes des vendeurs apparaissent ici." />
+        <EmptyState icon={Wallet} title="Aucun retrait" text="Les retraits des vendeurs apparaissent ici." />
       ) : (
-        <ul className="mt-6 space-y-4">
+        <ul className="card mt-6 divide-y divide-slate-100 overflow-hidden text-sm">
           {list.map((w) => (
-            <li key={w.id} className="card p-5 text-sm">
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1 basis-64">
-                  <p className="text-xl font-extrabold">{formatFCFA(w.amount)}</p>
-                  <p className="mt-1 font-semibold">
-                    {payoutLabel(w.provider)} · {w.phone}
-                  </p>
-                  <p className="text-slate-500">
-                    {w.store.name} · {w.store.owner.name} ({w.store.owner.email})
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Demandé le {formatDateTime(w.createdAt)}
-                    {w.processedAt && ` · traité le ${formatDateTime(w.processedAt)}`}
-                    {w.note && ` · ${w.note}`}
-                  </p>
-                </div>
-                <TestBadge test={w.test} />
-                {done && <Badge tone={w.status === "CONFIRMED" ? "green" : "red"}>{w.status === "CONFIRMED" ? "Versé" : "Refusé"}</Badge>}
-              </div>
-              {w.test && !done && (
-                <p className="mt-3 font-semibold text-amber-800">
-                  Argent fictif : n&apos;envoyez rien{paymentsAreLive() ? ", refusez cette demande" : ""}.
+            <li key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="font-bold">
+                  {formatFCFA(w.amount)} · {payoutLabel(w.provider)} {w.phone}
                 </p>
+                <p className="text-slate-500">
+                  {w.store.name} · {w.store.owner.name} ({w.store.owner.email})
+                </p>
+                <p className="text-xs text-slate-500">
+                  {formatDateTime(w.createdAt)}
+                  {w.note && ` · ${w.note}`}
+                </p>
+                {w.status === "PENDING" && w.lastError && <p className="mt-1 text-xs font-semibold text-flame">{w.lastError}</p>}
+              </div>
+              <TestBadge test={w.test} />
+              <Badge tone={w.status === "CONFIRMED" ? "green" : w.status === "PENDING" ? "amber" : "red"}>
+                {w.status === "CONFIRMED" ? "Versé" : w.status === "PENDING" ? "En cours" : "Refusé"}
+              </Badge>
+              {w.status === "PENDING" && (
+                <ActionButton action={retryWithdrawal.bind(null, w.id)} className="btn-outline px-3 py-2">
+                  <RefreshCw size={16} /> Réessayer
+                </ActionButton>
               )}
-              {!done && <WithdrawalForm id={w.id} summary={`${formatFCFA(w.amount)} vers ${w.phone}`} />}
             </li>
           ))}
         </ul>
       )}
-      <Pagination base="/admin/withdrawals" params={done ? { status: "done" } : {}} page={page} total={count} />
+      <Pagination base="/admin/withdrawals" params={pending ? { status: "pending" } : {}} page={page} total={count} />
     </div>
   );
 }

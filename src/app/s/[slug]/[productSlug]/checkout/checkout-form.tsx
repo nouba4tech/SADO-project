@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState, useTransition } from "react";
-import { BadgePercent, CreditCard, Loader2, Lock, Smartphone, X } from "lucide-react";
+import { BadgePercent, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import { formatFCFA } from "@/lib/format";
 import { PAYMENT_METHODS } from "@/lib/payments";
@@ -21,7 +21,6 @@ type Props = {
 const METHOD_STYLE: Record<string, { icon: typeof Smartphone; tone: string }> = {
   AIRTEL_MONEY: { icon: Smartphone, tone: "bg-red-50 text-red-600" },
   MOOV_MONEY: { icon: Smartphone, tone: "bg-sky-50 text-sky-600" },
-  CARD: { icon: CreditCard, tone: "bg-slate-100 text-slate-600" },
 };
 
 export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel, color, source, promo }: Props) {

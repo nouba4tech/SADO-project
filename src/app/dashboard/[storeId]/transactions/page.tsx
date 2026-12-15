@@ -7,6 +7,8 @@ import { formatDate, formatDateTime, formatFCFA } from "@/lib/format";
 import { SALE_HOLD_DAYS } from "@/lib/orders";
 import { paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
+import { after } from "next/server";
+import { retryWithdrawals } from "@/lib/withdrawals";
 import { PayoutForm, WithdrawForm } from "./forms";
 
 export const metadata: Metadata = { title: "Transactions" };
@@ -15,6 +17,8 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
   const { storeId } = await params;
   await requireStoreOwner(storeId);
   const page = pageNumber((await searchParams).page);
+  // Rattrape un versement dont la confirmation ne serait pas arrivée.
+  after(() => retryWithdrawals({ storeId }, 5));
 
   const [balance, payout, count, rows] = await Promise.all([
     getBalance(storeId),
@@ -49,7 +53,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
         {[
           { label: "Disponible", value: balance.available, hint: "Retirable maintenant" },
           { label: "En attente", value: balance.pending, hint: `Retirable ${SALE_HOLD_DAYS} jours après la vente` },
-          { label: "Retraits en cours", value: balance.withdrawing, hint: "Demandés, pas encore versés" },
+          { label: "Retraits en cours", value: balance.withdrawing, hint: "Versement en cours" },
           { label: "Déjà retiré", value: balance.withdrawn, hint: "Versé sur votre Mobile Money" },
         ].map((s, i) => (
           <div key={s.label} className={i === 0 ? "rounded-2xl bg-brand p-4 text-white sm:p-5" : "card p-4 sm:p-5"}>

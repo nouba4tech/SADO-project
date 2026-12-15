@@ -4,20 +4,62 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canManageStore } from "@/lib/auth";
+import type { FormState } from "@/lib/forms";
+import { startPayment, submitOtp, syncPayment } from "@/lib/gateway";
 import { completeOrder, failOrder } from "@/lib/orders";
-import { canSimulatePayment } from "@/lib/payments";
+import { PAYMENT_METHODS, canPayWithTestMoney, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
-// Paiement simulé : remplacé en phase 6 par la confirmation de l'agrégateur.
-export async function simulatePayment(token: string, success: boolean) {
-  const order = await prisma.order.findUnique({
-    where: { accessToken: token },
-    select: { id: true, status: true, storeId: true },
+async function findOrder(token: string) {
+  return prisma.order.findUnique({
+    where: { accessToken: String(token) },
+    select: { id: true, status: true, storeId: true, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
   });
+}
+
+// Appelée toutes les 4 secondes par la page de paiement.
+export async function refreshPayment(token: string) {
+  const order = await findOrder(token);
+  if (!order) redirect("/");
+  if (order.payments[0]?.status === "PENDING") await syncPayment(order.payments[0].id);
+  const current = await prisma.order.findUniqueOrThrow({ where: { id: order.id }, select: { status: true } });
+  if (current.status === "COMPLETED") redirect(`/access/${token}`);
+  revalidatePath(`/pay/${token}`);
+}
+
+// Nouvel essai, avec le même numéro ou un autre.
+export async function retryPayment(token: string, _: FormState, formData: FormData): Promise<FormState> {
+  const order = await findOrder(token);
   if (!order) redirect("/");
   if (order.status === "COMPLETED") redirect(`/access/${token}`);
+  const mode = paymentMode();
+  if (mode === "simulation" || (mode === "sandbox" && !canPayWithTestMoney(await canManageStore(order.storeId)))) {
+    return { error: "Le paiement en ligne n'est pas encore ouvert." };
+  }
+  const provider = PAYMENT_METHODS.find((m) => m.id === formData.get("provider"))?.id;
+  const phone = String(formData.get("phone") ?? "");
+  if (!provider) return { values: { phone }, error: "Choisissez un opérateur." };
+  const result = await startPayment(order.id, { provider, phone });
+  revalidatePath(`/pay/${token}`);
+  return result.error ? { values: { phone, provider }, error: result.error } : {};
+}
 
-  if (!canSimulatePayment(await canManageStore(order.storeId))) {
+export async function confirmOtp(token: string, _: FormState, formData: FormData): Promise<FormState> {
+  const order = await findOrder(token);
+  const otp = String(formData.get("otp") ?? "").replace(/\s/g, "");
+  if (!/^\d{4,8}$/.test(otp)) return { error: "Entrez le code reçu (4 à 8 chiffres)." };
+  if (!order?.payments[0]) return { error: "Aucun paiement en cours." };
+  const result = await submitOtp(order.payments[0].id, otp);
+  revalidatePath(`/pay/${token}`);
+  return result;
+}
+
+// Paiement simulé : uniquement tant qu'aucune clé du prestataire n'est configurée.
+export async function simulatePayment(token: string, success: boolean) {
+  const order = await findOrder(token);
+  if (!order) redirect("/");
+  if (order.status === "COMPLETED") redirect(`/access/${token}`);
+  if (paymentMode() !== "simulation" || !canPayWithTestMoney(await canManageStore(order.storeId))) {
     throw new Error("Paiement simulé réservé au vendeur pendant la phase de test.");
   }
 

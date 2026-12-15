@@ -3,7 +3,7 @@ import { Logo } from "@/components/logo";
 
 const points = [
   "Boutique en ligne prête en 2 minutes",
-  "Paiement par Airtel Money, Moov Money et carte",
+  "Paiement par Airtel Money et Moov Money",
   "Livraison automatique de vos fichiers",
   "Retraits rapides sur votre Mobile Money",
 ];

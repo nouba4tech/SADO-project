@@ -8,6 +8,7 @@ import { formValues, issuesToFields, parseAmount, phoneSchema, type FormState } 
 import { formatFCFA } from "@/lib/format";
 import { PAYOUT_PROVIDERS, payoutLabel, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
+import { processWithdrawal } from "@/lib/withdrawals";
 
 const payoutSchema = z.object({
   provider: z.enum(PAYOUT_PROVIDERS.map((p) => p.id), "Choisissez un opérateur."),
@@ -29,7 +30,7 @@ export async function requestWithdrawal(storeId: string, _: FormState, formData:
   const amount = parseAmount(values.amount);
   if (!(amount >= MIN_WITHDRAWAL)) return { values, fieldErrors: { amount: `Le retrait minimum est de ${formatFCFA(MIN_WITHDRAWAL)}.` } };
 
-  const error = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // Verrou sur la boutique : deux demandes simultanées passent l'une après l'autre,
     // la seconde voit donc le solde déjà diminué par la première.
     await tx.$queryRaw`SELECT "id" FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
@@ -51,9 +52,15 @@ export async function requestWithdrawal(storeId: string, _: FormState, formData:
         test,
       },
     });
-    return null;
+    return { id: withdrawal.id };
   });
-  if (error) return { values, fieldErrors: { amount: error } };
+  if (typeof result === "string") return { values, fieldErrors: { amount: result } };
+
+  // Versement immédiat, sans intervention humaine.
+  await processWithdrawal(result.id);
+  const done = await prisma.withdrawal.findUniqueOrThrow({ where: { id: result.id }, select: { status: true, note: true } });
   revalidatePath(`/dashboard/${storeId}/transactions`);
-  return { success: "Demande envoyée. Vous serez payé après vérification par SADO." };
+  revalidatePath(`/dashboard/${storeId}`);
+  if (done.status === "REJECTED") return { values, error: done.note ?? "Le versement n'a pas abouti." };
+  return { success: done.status === "CONFIRMED" ? "Retrait versé." : "Retrait envoyé : vous le recevrez sur votre téléphone dans quelques instants." };
 }

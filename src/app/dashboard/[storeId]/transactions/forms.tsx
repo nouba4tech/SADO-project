@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { Field, SubmitButton } from "@/components/form";
+import { Field, FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
 import { PAYOUT_PROVIDERS } from "@/lib/payments";
 import { requestWithdrawal, savePayoutMethod } from "./actions";
@@ -40,6 +40,7 @@ export function WithdrawForm({ storeId, min }: { storeId: string; min: string })
   const [state, action] = useActionState<FormState, FormData>(requestWithdrawal.bind(null, storeId), {});
   return (
     <form action={action} className="space-y-4" noValidate>
+      <FormError message={state.error} />
       <Field
         label="Montant à retirer (FCFA)"
         name="amount"

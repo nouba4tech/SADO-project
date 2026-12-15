@@ -1,24 +1,29 @@
 // Moyens de paiement proposés à l'acheteur.
-// Tant que l'agrégateur réel (phase 6) n'est pas branché, SADO fonctionne en
-// mode "simulation" : aucun argent ne circule, le paiement est validé à la main.
+// Le mode dépend uniquement de la clé MONERAILS_API_KEY :
+// - absente : simulation, aucun argent ne circule ;
+// - mr_test_... : bac à sable du prestataire, parcours réel avec de l'argent fictif ;
+// - mr_live_... : vrais paiements.
 
 export const PAYMENT_METHODS = [
   { id: "AIRTEL_MONEY", label: "Airtel Money", hint: "Paiement depuis votre compte Airtel Money" },
   { id: "MOOV_MONEY", label: "Moov Money", hint: "Paiement depuis votre compte Moov Money" },
-  { id: "CARD", label: "Carte bancaire", hint: "Visa ou Mastercard" },
 ] as const;
 
 export type PaymentMethodId = (typeof PAYMENT_METHODS)[number]["id"];
 
 export function paymentMethodLabel(id: string | null | undefined) {
-  return PAYMENT_METHODS.find((m) => m.id === id)?.label ?? id ?? "—";
+  return PAYMENT_METHODS.find((m) => m.id === id)?.label ?? (id === "CARD" ? "Carte bancaire" : id) ?? "—";
 }
 
-// PAYMENT_MODE=live : les vrais paiements sont activés. La simulation est alors
-// coupée et l'argent fictif des tests ne compte plus (soldes, statistiques, retraits).
-// À n'activer qu'une fois l'agrégateur branché.
+export function paymentMode(): "simulation" | "sandbox" | "live" {
+  const key = process.env.MONERAILS_API_KEY ?? "";
+  return key.startsWith("mr_live_") ? "live" : key.startsWith("mr_test_") ? "sandbox" : "simulation";
+}
+
+// Vrais paiements actifs : l'argent fictif des tests ne compte plus (soldes,
+// statistiques, retraits).
 export function paymentsAreLive() {
-  return process.env.PAYMENT_MODE === "live";
+  return paymentMode() === "live";
 }
 
 // Filtre Prisma à ajouter à toute somme ou statistique de vente.
@@ -26,10 +31,10 @@ export function countedSales(): { test?: boolean } {
   return paymentsAreLive() ? { test: false } : {};
 }
 
-// En simulation, seul le vendeur peut valider un paiement fictif sur sa propre
-// boutique, pour éviter que n'importe qui récupère les fichiers gratuitement.
+// Hors paiements réels, seule l'équipe de la boutique peut payer avec de l'argent
+// fictif, pour éviter que n'importe qui récupère les fichiers gratuitement.
 // PAYMENT_SIMULATION_PUBLIC=true l'ouvre à tous (démonstrations).
-export function canSimulatePayment(isStoreTeam: boolean) {
+export function canPayWithTestMoney(isStoreTeam: boolean) {
   if (paymentsAreLive()) return false;
   return isStoreTeam || process.env.PAYMENT_SIMULATION_PUBLIC === "true";
 }

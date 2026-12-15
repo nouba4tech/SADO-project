@@ -158,7 +158,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
             <ul className="mt-6 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
               <li className="flex items-center gap-3">
-                <Smartphone size={18} className="text-slate-500" /> Paiement par Airtel Money, Moov Money ou carte
+                <Smartphone size={18} className="text-slate-500" /> Paiement par Airtel Money ou Moov Money
               </li>
               {product.type === "DIGITAL" ? (
                 <li className="flex items-center gap-3">

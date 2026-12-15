@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { formValues, phoneSchema } from "@/lib/forms";
 import { completeOrder, createOrder } from "@/lib/orders";
-import { PAYMENT_METHODS } from "@/lib/payments";
+import { canManageStore } from "@/lib/auth";
+import { startPayment } from "@/lib/gateway";
+import { PAYMENT_METHODS, canPayWithTestMoney, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { findPromotion } from "@/lib/promotions";
 import { SOURCE_COOKIE, countryFrom } from "@/lib/visits";
@@ -101,6 +103,12 @@ export async function startCheckout(productId: string, _: CheckoutState, formDat
   if (due === 0) {
     await completeOrder(order.id, null);
     redirect(`/access/${order.accessToken}`);
+  }
+  // Demande de paiement envoyée tout de suite sur le téléphone du client. En cas de
+  // numéro refusé, la page de paiement affiche l'erreur et permet de le corriger.
+  const mode = paymentMode();
+  if (mode === "live" || (mode === "sandbox" && canPayWithTestMoney(await canManageStore(product.storeId)))) {
+    await startPayment(order.id, { provider: method!.id, phone: customer.data.phone });
   }
   redirect(`/pay/${order.accessToken}`);
 }

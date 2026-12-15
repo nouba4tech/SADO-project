@@ -2,10 +2,13 @@ import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { loadOrder, sendOrderWebhooks, sendRecoveryEmail } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
+import { ensureWebhook, syncPayment } from "@/lib/gateway";
 import { prisma } from "@/lib/prisma";
+import { retryWithdrawals } from "@/lib/withdrawals";
 
 // Tâche quotidienne (vercel.json) : classe les commandes non payées en paniers
-// abandonnés, puis envoie un seul e-mail de relance par commande.
+// abandonnés, puis envoie un seul e-mail de relance par commande. Rattrape aussi les
+// paiements et les versements dont la confirmation ne serait pas arrivée.
 
 export const maxDuration = 60;
 
@@ -24,8 +27,13 @@ export async function GET(request: Request) {
   if (!authorized(request)) return NextResponse.json({ error: "Non autorisé." }, { status: 401 });
   const now = Date.now();
 
+  await ensureWebhook();
+  const payments = await prisma.payment.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: BATCH, select: { id: true } });
+  for (const { id } of payments) await syncPayment(id).catch((error) => console.error("Paiement", id, error));
+  await retryWithdrawals({}, BATCH);
+
   const stale = await prisma.order.findMany({
-    where: { status: { in: ["PENDING", "AWAITING_PAYMENT"] }, createdAt: { lt: new Date(now - 12 * HOUR) } },
+    where: { status: { in: ["PENDING", "AWAITING_PAYMENT"] }, createdAt: { lt: new Date(now - 12 * HOUR) }, payments: { none: { status: "PENDING" } } },
     select: { id: true },
     orderBy: { createdAt: "asc" },
     take: BATCH,
