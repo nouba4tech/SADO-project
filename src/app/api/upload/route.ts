@@ -1,7 +1,7 @@
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth";
+import { accessibleBy, getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { UPLOAD_RULES, uploadFolder } from "@/lib/uploads";
 
@@ -9,11 +9,10 @@ import { UPLOAD_RULES, uploadFolder } from "@/lib/uploads";
 // du vendeur connecté. L'enregistrement en base se fait ensuite par une
 // Server Action (voir products/actions.ts), ce qui marche aussi en local.
 
-const payloadSchema = z.object({
-  storeId: z.string().min(1),
-  productId: z.string().min(1),
-  kind: z.enum(["cover", "file"]),
-});
+const payloadSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.enum(["cover", "file"]), storeId: z.string().min(1), productId: z.string().min(1) }),
+  z.object({ kind: z.literal("logo"), storeId: z.string().min(1) }),
+]);
 
 export async function POST(request: Request) {
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
@@ -31,12 +30,18 @@ export async function POST(request: Request) {
         if (!user) throw new Error("Connectez-vous pour envoyer un fichier.");
 
         const payload = payloadSchema.parse(JSON.parse(clientPayload ?? "{}"));
-        const product = await prisma.product.findFirst({
-          where: { id: payload.productId, storeId: payload.storeId, store: { ownerId: user.id } },
-          select: { id: true },
-        });
-        if (!product) throw new Error("Produit introuvable.");
-        if (!pathname.startsWith(`${uploadFolder(payload.storeId, payload.productId, payload.kind)}/`)) {
+        const productId = payload.kind === "logo" ? "" : payload.productId;
+        if (payload.kind === "logo") {
+          const owned = await prisma.store.count({ where: { id: payload.storeId, ownerId: user.id } });
+          if (!owned) throw new Error("Boutique introuvable.");
+        } else {
+          const product = await prisma.product.findFirst({
+            where: { id: productId, storeId: payload.storeId, store: accessibleBy(user.id) },
+            select: { id: true },
+          });
+          if (!product) throw new Error("Produit introuvable.");
+        }
+        if (!pathname.startsWith(`${uploadFolder(payload.storeId, productId, payload.kind)}/`)) {
           throw new Error("Emplacement de fichier refusé.");
         }
 

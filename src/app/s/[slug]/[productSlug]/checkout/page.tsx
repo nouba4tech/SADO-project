@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, FlaskConical, Store } from "lucide-react";
 import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
+import { paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { CheckoutForm } from "./checkout-form";
 
@@ -41,10 +42,13 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
         <div className="mt-6 grid gap-8 lg:grid-cols-[1fr_360px]">
           <div className="card order-2 p-6 sm:p-8 lg:order-1">
             <h1 className="text-2xl font-extrabold tracking-tight">Finaliser la commande</h1>
-            <div className="mt-3 mb-6 flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
-              <FlaskConical size={14} className="mt-0.5 shrink-0" />
-              SADO est en phase de test : le paiement est simulé, aucun argent réel n&apos;est débité.
-            </div>
+            {!paymentsAreLive() && (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+                <FlaskConical size={14} className="mt-0.5 shrink-0" />
+                SADO est en phase de test : le paiement est simulé, aucun argent réel n&apos;est débité.
+              </div>
+            )}
+            <div className="h-6" />
             <CheckoutForm
               productId={product.id}
               pricingType={product.pricingType}
@@ -52,6 +56,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               minPrice={product.minPrice}
               ctaLabel={product.ctaLabel}
               color={store.color}
+              promo={typeof sp.promo === "string" ? sp.promo.slice(0, 40) : undefined}
               source={typeof sp.src === "string" ? sp.src : undefined}
             />
           </div>

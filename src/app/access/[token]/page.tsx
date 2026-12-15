@@ -4,17 +4,15 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bookmark, CheckCircle2, Download, ExternalLink, FileText, MessageCircle, Store } from "lucide-react";
 import { formatDate, formatFCFA, initials } from "@/lib/format";
+import { whatsappLink } from "@/lib/links";
 import { prisma } from "@/lib/prisma";
 import { formatBytes } from "@/lib/uploads";
+import { ReviewForm } from "./review-form";
 
 // Page d'accès de l'acheteur : confirmation, message du vendeur et fichiers.
 // Son adresse contient un jeton secret : c'est le "reçu" de l'acheteur.
 
 export const metadata: Metadata = { title: "Votre achat", robots: { index: false, follow: false } };
-
-function whatsappLink(number: string, text: string) {
-  return `https://wa.me/${number.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(text)}`;
-}
 
 export default async function AccessPage({ params }: PageProps<"/access/[token]">) {
   const { token } = await params;
@@ -22,7 +20,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
     where: { accessToken: token },
     include: {
       customer: { select: { firstName: true, email: true } },
-      store: { select: { name: true, slug: true, color: true, logoUrl: true, whatsapp: true, contactEmail: true } },
+      store: { select: { name: true, slug: true, color: true, logoUrl: true, whatsapp: true, contactEmail: true, showReviews: true } },
       items: {
         include: {
           product: {
@@ -44,6 +42,12 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
   if (order.status !== "COMPLETED") redirect(`/pay/${token}`);
 
   const { store } = order;
+  const reviews = store.showReviews
+    ? await prisma.review.findMany({
+        where: { customerId: order.customerId, productId: { in: order.items.map((i) => i.productId) } },
+        select: { productId: true, rating: true, comment: true },
+      })
+    : [];
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -137,6 +141,10 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
 
                   {p.type === "SERVICE" && p.afterSaleAction !== "REDIRECT" && !p.afterSaleMessage && (
                     <p className="text-sm text-slate-600">{store.name} va vous contacter pour organiser la prestation.</p>
+                  )}
+
+                  {store.showReviews && (
+                    <ReviewForm token={token} productId={item.productId} color={store.color} review={reviews.find((r) => r.productId === item.productId)} />
                   )}
                 </div>
               </section>

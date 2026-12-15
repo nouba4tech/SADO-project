@@ -1,0 +1,59 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireStoreOwner } from "@/lib/auth";
+import { MIN_WITHDRAWAL, getBalance } from "@/lib/balance";
+import { formValues, issuesToFields, parseAmount, phoneSchema, type FormState } from "@/lib/forms";
+import { formatFCFA } from "@/lib/format";
+import { PAYOUT_PROVIDERS, payoutLabel, paymentsAreLive } from "@/lib/payments";
+import { prisma } from "@/lib/prisma";
+
+const payoutSchema = z.object({
+  provider: z.enum(PAYOUT_PROVIDERS.map((p) => p.id), "Choisissez un opérateur."),
+  phone: phoneSchema,
+});
+
+export async function savePayoutMethod(storeId: string, _: FormState, formData: FormData): Promise<FormState> {
+  await requireStoreOwner(storeId);
+  const parsed = payoutSchema.safeParse({ provider: formData.get("provider"), phone: String(formData.get("phone") ?? "") });
+  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error), values: formValues(formData) };
+  await prisma.payoutMethod.upsert({ where: { storeId }, create: { storeId, ...parsed.data }, update: parsed.data });
+  revalidatePath(`/dashboard/${storeId}`, "layout");
+  return { success: "Compte de retrait enregistré." };
+}
+
+export async function requestWithdrawal(storeId: string, _: FormState, formData: FormData): Promise<FormState> {
+  await requireStoreOwner(storeId);
+  const values = formValues(formData);
+  const amount = parseAmount(values.amount);
+  if (!(amount >= MIN_WITHDRAWAL)) return { values, fieldErrors: { amount: `Le retrait minimum est de ${formatFCFA(MIN_WITHDRAWAL)}.` } };
+
+  const error = await prisma.$transaction(async (tx) => {
+    // Verrou sur la boutique : deux demandes simultanées passent l'une après l'autre,
+    // la seconde voit donc le solde déjà diminué par la première.
+    await tx.$queryRaw`SELECT "id" FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+    const method = await tx.payoutMethod.findUnique({ where: { storeId } });
+    if (!method) return "Enregistrez d'abord votre compte de retrait.";
+    const { available } = await getBalance(storeId, tx);
+    if (amount > available) return `Votre solde disponible est de ${formatFCFA(available)}.`;
+
+    const test = !paymentsAreLive();
+    const withdrawal = await tx.withdrawal.create({ data: { storeId, amount, provider: method.provider, phone: method.phone, test } });
+    await tx.transaction.create({
+      data: {
+        storeId,
+        type: "WITHDRAWAL",
+        status: "PENDING",
+        amount: -amount,
+        description: `Retrait vers ${payoutLabel(method.provider)} ${method.phone}`,
+        withdrawalId: withdrawal.id,
+        test,
+      },
+    });
+    return null;
+  });
+  if (error) return { values, fieldErrors: { amount: error } };
+  revalidatePath(`/dashboard/${storeId}/transactions`);
+  return { success: "Demande envoyée. Vous serez payé après vérification par SADO." };
+}

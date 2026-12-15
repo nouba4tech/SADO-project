@@ -1,11 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { CreditCard, Lock, Smartphone } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
+import { BadgePercent, CreditCard, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import { formatFCFA } from "@/lib/format";
 import { PAYMENT_METHODS } from "@/lib/payments";
-import { startCheckout, type CheckoutState } from "./actions";
+import { checkPromoCode, startCheckout, type CheckoutState } from "./actions";
 
 type Props = {
   productId: string;
@@ -15,6 +15,7 @@ type Props = {
   ctaLabel: string;
   color: string;
   source?: string;
+  promo?: string;
 };
 
 const METHOD_STYLE: Record<string, { icon: typeof Smartphone; tone: string }> = {
@@ -23,14 +24,26 @@ const METHOD_STYLE: Record<string, { icon: typeof Smartphone; tone: string }> = 
   CARD: { icon: CreditCard, tone: "bg-slate-100 text-slate-600" },
 };
 
-export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel, color, source }: Props) {
+export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel, color, source, promo }: Props) {
   const [state, action] = useActionState<CheckoutState, FormData>(startCheckout.bind(null, productId), {});
   const v = state.values ?? {};
   const errors = state.fieldErrors ?? {};
   const [amount, setAmount] = useState(v.amount ?? (pricingType === "PAY_WHAT_YOU_WANT" ? String(price || minPrice || "") : ""));
   const [method, setMethod] = useState(v.paymentMethod ?? "AIRTEL_MONEY");
 
-  const due = pricingType === "FREE" ? 0 : pricingType === "FIXED" ? price : Number(amount.replace(/\D/g, "")) || 0;
+  // Code promo : la réduction affichée est recalculée par le serveur à la commande.
+  const [code, setCode] = useState(promo ?? "");
+  const [applied, setApplied] = useState<{ code: string; discount: number } | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [checking, startChecking] = useTransition();
+  const applyPromo = () =>
+    startChecking(async () => {
+      const result = await checkPromoCode(productId, code);
+      setPromoError(result.error ?? null);
+      setApplied(result.code ? { code: result.code, discount: result.discount ?? 0 } : null);
+    });
+
+  const due = pricingType === "FREE" ? 0 : pricingType === "FIXED" ? price - (applied?.discount ?? 0) : Number(amount.replace(/\D/g, "")) || 0;
   const needsPayment = due > 0;
 
   return (
@@ -81,6 +94,53 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
         </section>
       )}
 
+      {pricingType === "FIXED" && (
+        <section>
+          <input type="hidden" name="promoCode" value={applied?.code ?? code} />
+          {applied ? (
+            <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm font-semibold text-emerald-700">
+              <BadgePercent size={18} /> Code {applied.code} appliqué
+              <button
+                type="button"
+                onClick={() => {
+                  setApplied(null);
+                  setCode("");
+                }}
+                className="ml-auto"
+                aria-label="Retirer le code promo"
+              >
+                <X size={16} />
+              </button>
+            </p>
+          ) : (
+            <>
+              <label className="label" htmlFor="promo">
+                Code promo <span className="font-normal text-slate-500">(facultatif)</span>
+              </label>
+              <div className="flex items-end gap-2">
+                <input
+                  id="promo"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return;
+                    e.preventDefault();
+                    if (code.trim()) applyPromo();
+                  }}
+                  maxLength={40}
+                  autoComplete="off"
+                  className="field uppercase"
+                />
+                <button type="button" onClick={applyPromo} disabled={checking || !code.trim()} className="btn-outline h-[42px]">
+                  {checking && <Loader2 size={16} className="animate-spin" />} Appliquer
+                </button>
+              </div>
+            </>
+          )}
+          {!applied && (promoError ?? errors.promoCode) && <p className="mt-1.5 text-xs font-medium text-flame">{promoError ?? errors.promoCode}</p>}
+        </section>
+      )}
+
       {needsPayment && (
         <section className="space-y-3">
           <h2 className="text-lg font-bold">Moyen de paiement</h2>
@@ -117,6 +177,16 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
       )}
 
       <div className="rounded-2xl bg-slate-50 p-4">
+        {applied && (
+          <div className="mb-2 space-y-1 text-sm text-slate-600">
+            <p className="flex justify-between">
+              <span>Prix</span> <span>{formatFCFA(price)}</span>
+            </p>
+            <p className="flex justify-between text-emerald-700">
+              <span>Réduction</span> <span>-{formatFCFA(applied.discount)}</span>
+            </p>
+          </div>
+        )}
         <div className="flex items-center justify-between text-base font-extrabold">
           <span>Total à payer</span>
           <span>{due > 0 ? formatFCFA(due) : "Gratuit"}</span>

@@ -2,7 +2,7 @@
 // Les fichiers vont directement du navigateur vers Vercel Blob : le serveur
 // ne fait que délivrer un jeton limité (type, taille, dossier).
 
-export type UploadKind = "cover" | "file";
+export type UploadKind = "cover" | "file" | "logo";
 
 export const UPLOAD_RULES: Record<UploadKind, { maxBytes: number; contentTypes?: string[]; accept?: string }> = {
   cover: {
@@ -10,12 +10,18 @@ export const UPLOAD_RULES: Record<UploadKind, { maxBytes: number; contentTypes?:
     contentTypes: ["image/jpeg", "image/png", "image/webp", "image/gif"],
     accept: "image/jpeg,image/png,image/webp,image/gif",
   },
+  logo: {
+    maxBytes: 2 * 1024 * 1024,
+    contentTypes: ["image/jpeg", "image/png", "image/webp"],
+    accept: "image/jpeg,image/png,image/webp",
+  },
   file: {
     maxBytes: 500 * 1024 * 1024,
   },
 };
 
 export function uploadFolder(storeId: string, productId: string, kind: UploadKind) {
+  if (kind === "logo") return `stores/${storeId}/logo`;
   return `stores/${storeId}/products/${productId}/${kind === "cover" ? "covers" : "files"}`;
 }
 

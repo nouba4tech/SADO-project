@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ChevronRight, Plus, Store } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { requireUser } from "@/lib/auth";
+import { accessibleBy, requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { logout } from "../(auth)/actions";
 
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Vos boutiques" };
 
 export default async function StoresPage() {
   const user = await requireUser();
-  const stores = await prisma.store.findMany({ where: { ownerId: user.id }, orderBy: { createdAt: "asc" } });
+  const stores = await prisma.store.findMany({ where: accessibleBy(user.id), orderBy: { createdAt: "asc" } });
   if (stores.length === 0) redirect("/dashboard/new");
   if (stores.length === 1) redirect(`/dashboard/${stores[0]!.id}`);
 

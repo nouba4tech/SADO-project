@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Boxes, CheckCircle2, Circle, ShoppingBag, Users, Wallet } from "lucide-react";
 import { requireStore } from "@/lib/auth";
 import { formatDate, formatFCFA, formatNumber } from "@/lib/format";
+import { countedSales } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
@@ -11,27 +12,28 @@ const MONTHS = 6;
 
 export default async function OverviewPage({ params }: PageProps<"/dashboard/[storeId]">) {
   const { storeId } = await params;
-  const { user, store } = await requireStore(storeId);
+  const { user, store, isOwner } = await requireStore(storeId);
 
   const since = new Date();
   since.setDate(1);
   since.setHours(0, 0, 0, 0);
   since.setMonth(since.getMonth() - (MONTHS - 1));
 
+  const completedSales = { storeId, status: "COMPLETED" as const, ...countedSales() };
   const [customers, completed, published, products, payout, recentSales, periodSales] = await Promise.all([
     prisma.customer.count({ where: { storeId } }),
-    prisma.order.aggregate({ where: { storeId, status: "COMPLETED" }, _count: true, _sum: { sellerAmount: true } }),
+    prisma.order.aggregate({ where: completedSales, _count: true, _sum: { sellerAmount: true } }),
     prisma.product.count({ where: { storeId, status: "PUBLISHED" } }),
     prisma.product.count({ where: { storeId } }),
     prisma.payoutMethod.findUnique({ where: { storeId } }),
     prisma.order.findMany({
-      where: { storeId, status: "COMPLETED" },
+      where: completedSales,
       orderBy: { paidAt: "desc" },
       take: 5,
       include: { customer: { select: { firstName: true, lastName: true } }, items: { select: { productName: true } } },
     }),
     prisma.order.findMany({
-      where: { storeId, status: "COMPLETED", paidAt: { gte: since } },
+      where: { ...completedSales, paidAt: { gte: since } },
       select: { paidAt: true, sellerAmount: true },
     }),
   ]);
@@ -61,10 +63,10 @@ export default async function OverviewPage({ params }: PageProps<"/dashboard/[st
 
   const base = `/dashboard/${storeId}`;
   const steps = [
-    { done: true, label: "Créer votre boutique", href: `${base}/settings` },
+    { done: true, label: "Créer votre boutique", href: isOwner ? `${base}/settings` : base },
     { done: products > 0, label: "Ajouter votre premier produit", href: `${base}/products/new` },
     { done: published > 0, label: "Publier un produit", href: `${base}/products` },
-    { done: Boolean(payout), label: "Configurer votre moyen de retrait", href: `${base}/transactions` },
+    ...(isOwner ? [{ done: Boolean(payout), label: "Configurer votre moyen de retrait", href: `${base}/transactions` }] : []),
     { done: completed._count > 0, label: "Réaliser votre première vente", href: `/s/${store.slug}` },
   ];
   const stepsDone = steps.filter((s) => s.done).length;

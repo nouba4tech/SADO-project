@@ -1,3 +1,6 @@
+// Heure du Tchad (UTC+1, sans heure d'été), quel que soit le fuseau du serveur.
+export const TIME_ZONE = "Africa/Ndjamena";
+
 const fcfa = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 });
 
 export function formatFCFA(amount: number): string {
@@ -9,7 +12,11 @@ export function formatNumber(value: number): string {
 }
 
 export function formatDate(date: Date): string {
-  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" }).format(date);
+  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: TIME_ZONE }).format(date);
+}
+
+export function formatDateTime(date: Date): string {
+  return new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: TIME_ZONE }).format(date);
 }
 
 // "Académie Numérique !" -> "academie-numerique"

@@ -21,10 +21,26 @@ payés par Mobile Money. SADO prélève 7 % sur chaque vente.
 4. **Créer le stockage de fichiers** (images et fichiers des produits) : onglet **Storage** →
    **Create Database** → **Blob**, accès **Public**, puis **Connect** au projet.
    Vercel ajoute automatiquement `BLOB_READ_WRITE_TOKEN`.
-5. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
+5. **Relances automatiques** : ajouter `CRON_SECRET` (longue chaîne aléatoire). Chaque matin, SADO classe les
+   commandes non payées en paniers abandonnés et relance les clients par e-mail.
+6. **E-mails** (facultatif mais conseillé) : créer un compte sur [resend.com](https://resend.com), vérifier votre
+   domaine, puis ajouter `RESEND_API_KEY` et `EMAIL_FROM` (ex : `SADO <bonjour@votre-domaine.td>`). Sans cela, pas de
+   reçu par e-mail, de relance ni de « mot de passe oublié ».
+7. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
    (`prisma migrate deploy`), puis compile le site.
 
 Chaque `git push` sur `main` redéploie ensuite le site automatiquement.
+
+### Devenir administrateur
+
+Inscrivez-vous sur le site, puis, avec un `.env` local qui pointe vers la base du site :
+
+```powershell
+npm run make-admin -- votre@adresse.com
+```
+
+Le menu du compte affiche alors **Administration** (`/admin`) : retraits à traiter, boutiques, commission,
+état des services.
 
 ## Développer en local
 
@@ -74,10 +90,22 @@ aucun argent ne circule. Parcours : page produit → `/s/<boutique>/<produit>/ch
 - Par sécurité, seul le **vendeur connecté** peut valider un paiement simulé sur sa propre boutique :
   un visiteur ne peut pas récupérer les fichiers gratuitement. Les produits gratuits restent
   accessibles à tous.
+- Tout ce qui vient d'un paiement simulé est marqué `test` en base et porte une étiquette « Test ».
 - Pour une démonstration ouverte à tous, ajouter `PAYMENT_SIMULATION_PUBLIC=true` dans Vercel.
 - À la validation : la commande passe en `COMPLETED` et une transaction `SALE` est créée pour le
   vendeur (montant moins 7 %), retirable après 3 jours (`src/lib/orders.ts`).
 - Les fichiers ne sont servis qu'après paiement, via `/access/<jeton>/download/<fichier>`.
+
+### Brancher l'agrégateur (phase 6)
+
+1. Lancer le paiement depuis `/pay/<jeton>` (`src/app/pay/[token]`).
+2. À la confirmation de l'agrégateur (webhook vérifié), appeler `completeOrder(id, référence)` ou `failOrder(id)`.
+   `completeOrder` peut être rappelé sans risque : la vente n'est créditée qu'une fois.
+3. Seulement ensuite, mettre `PAYMENT_MODE=live` dans Vercel : la simulation est coupée, et l'argent fictif ne
+   compte plus dans les soldes, les statistiques et les retraits.
+
+Les retraits sont versés à la main : le vendeur demande, un administrateur envoie l'argent par Mobile Money
+puis marque le retrait comme versé. Un refus rend le montant au solde.
 
 ## Structure
 
@@ -87,4 +115,7 @@ aucun argent ne circule. Parcours : page produit → `/s/<boutique>/<produit>/ch
 - `src/app/dashboard/[storeId]/products` : produits (liste, création, édition par onglets)
 - `src/app/s/[slug]` : vitrine publique d'une boutique ; `src/app/s/[slug]/[productSlug]` : page produit
 - `src/app/s/[slug]/[productSlug]/checkout`, `src/app/pay`, `src/app/access` : commande, paiement, accès acheteur
+- `src/app/admin` : administration SADO
+- `src/app/api/cron/recovery` : paniers abandonnés et relances (planifié dans `vercel.json`)
+- `src/app/api/track` : statistiques de visite
 - `src/lib` : accès base, session, garde d'accès, commission, formatage

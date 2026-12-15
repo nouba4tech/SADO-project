@@ -19,3 +19,8 @@ export function splitSale(total: number, commissionPercent: number) {
   const fees = Math.round((total * commissionPercent) / 100);
   return { total, fees, sellerAmount: total - fees };
 }
+
+export async function setCommissionPercent(percent: number) {
+  const value = String(percent);
+  await prisma.platformSetting.upsert({ where: { key: SETTING_KEY }, create: { key: SETTING_KEY, value }, update: { value } });
+}

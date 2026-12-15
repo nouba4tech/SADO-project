@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/logo";
-import { requireUser } from "@/lib/auth";
+import { accessibleBy, requireUser } from "@/lib/auth";
 import { appUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/prisma";
 import { CreateStoreForm } from "./create-store-form";
@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Créer ma boutique" };
 
 export default async function NewStorePage() {
   const user = await requireUser();
-  const hasStore = (await prisma.store.count({ where: { ownerId: user.id } })) > 0;
+  const hasStore = (await prisma.store.count({ where: accessibleBy(user.id) })) > 0;
 
   return (
     <main className="min-h-screen bg-canvas">

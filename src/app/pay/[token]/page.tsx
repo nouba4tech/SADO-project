@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, Clock, FlaskConical, Smartphone } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { getCurrentUser } from "@/lib/auth";
+import { canManageStore } from "@/lib/auth";
 import { formatFCFA } from "@/lib/format";
-import { paymentMethodLabel, simulationIsPublic } from "@/lib/payments";
+import { canSimulatePayment, paymentMethodLabel, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { PayButtons } from "./pay-buttons";
 
@@ -18,14 +18,13 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
     include: {
       items: { select: { productName: true } },
       customer: { select: { firstName: true, phone: true } },
-      store: { select: { name: true, slug: true, color: true, ownerId: true, whatsapp: true } },
+      store: { select: { name: true, slug: true, color: true, whatsapp: true } },
     },
   });
   if (!order) notFound();
   if (order.status === "COMPLETED") redirect(`/access/${token}`);
 
-  const user = await getCurrentUser();
-  const canSimulate = simulationIsPublic() || user?.id === order.store.ownerId;
+  const canSimulate = canSimulatePayment(await canManageStore(order.storeId));
   const failed = order.status === "FAILED";
   const isCard = order.paymentProvider === "CARD";
 
@@ -43,13 +42,18 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
             </p>
             <p className="mt-2 text-4xl font-extrabold tracking-tight">{formatFCFA(order.total)}</p>
             <p className="mt-1 text-sm text-slate-500">{order.items.map((i) => i.productName).join(", ")}</p>
+            {order.discount > 0 && (
+              <p className="mt-1 text-sm font-semibold text-emerald-600">Code promo : -{formatFCFA(order.discount)}</p>
+            )}
           </div>
 
           <div className="space-y-5 p-6">
-            <div className="flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
-              <FlaskConical size={14} className="mt-0.5 shrink-0" />
-              Mode test : ce paiement est simulé, aucun argent n&apos;est débité.
-            </div>
+            {!paymentsAreLive() && (
+              <div className="flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
+                <FlaskConical size={14} className="mt-0.5 shrink-0" />
+                Mode test : ce paiement est simulé, aucun argent n&apos;est débité.
+              </div>
+            )}
 
             {failed ? (
               <div className="flex items-start gap-3 rounded-2xl border border-flame/20 bg-flame-50 p-4 text-sm text-flame">

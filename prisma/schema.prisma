@@ -68,15 +68,16 @@ enum DiscountType {
 }
 
 model User {
-  id           String   @id @default(cuid())
+  id           String        @id @default(cuid())
   name         String
-  email        String   @unique
+  email        String        @unique
   phone        String?
   passwordHash String
-  role         Role     @default(USER)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
   stores       Store[]
+  memberships  StoreMember[]
 }
 
 model Store {
@@ -111,8 +112,23 @@ model Store {
   promotions   Promotion[]
   webhooks     Webhook[]
   pageViews    PageView[]
+  members      StoreMember[]
 
   @@index([ownerId])
+}
+
+// Membres de l'équipe : ils gèrent la boutique avec le propriétaire, sauf
+// l'argent (retraits), les paramètres et l'équipe elle-même.
+model StoreMember {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, userId])
+  @@index([userId])
 }
 
 model Product {
@@ -200,6 +216,9 @@ model Order {
   accessToken     String      @unique @default(cuid())
   source          String?
   paidAt          DateTime?
+  // Paiement simulé : jamais compté une fois les vrais paiements activés.
+  test            Boolean     @default(false)
+  recoverySentAt  DateTime?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 
@@ -234,6 +253,8 @@ model Transaction {
   withdrawal   Withdrawal?       @relation(fields: [withdrawalId], references: [id], onDelete: SetNull)
   // Date à partir de laquelle une vente devient retirable.
   availableAt  DateTime?
+  // Argent fictif (mode test) : exclu du solde une fois les vrais paiements activés.
+  test         Boolean           @default(false)
   createdAt    DateTime          @default(now())
 
   @@index([storeId, createdAt])
@@ -249,6 +270,7 @@ model Withdrawal {
   status      TransactionStatus @default(PENDING)
   note        String?
   processedAt DateTime?
+  test        Boolean           @default(false)
   createdAt   DateTime          @default(now())
   transaction Transaction?
 }
@@ -295,21 +317,26 @@ model Review {
   approved   Boolean   @default(true)
   createdAt  DateTime  @default(now())
 
+  @@unique([productId, customerId])
   @@index([productId])
 }
 
 model Webhook {
-  id        String   @id @default(cuid())
-  storeId   String
-  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  name      String
-  url       String
-  event     String
-  productId String?
-  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
-  secret    String
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  storeId    String
+  store      Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name       String
+  url        String
+  event      String
+  productId  String?
+  product    Product?  @relation(fields: [productId], references: [id], onDelete: SetNull)
+  secret     String
+  active     Boolean   @default(true)
+  // Résultat du dernier envoi (code HTTP, ou erreur réseau).
+  lastStatus Int?
+  lastError  String?
+  lastSentAt DateTime?
+  createdAt  DateTime  @default(now())
 }
 
 model PageView {

@@ -3,8 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarCheck, Download, FileText, MessageCircle, ShieldCheck, Smartphone, Store, Zap } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth";
-import { formatFCFA, initials } from "@/lib/format";
+import { Stars } from "@/components/stars";
+import { TrackVisit } from "@/components/track-visit";
+import { canManageStore } from "@/lib/auth";
+import { formatDate, formatFCFA, initials } from "@/lib/format";
+import { whatsappLink } from "@/lib/links";
 import { prisma } from "@/lib/prisma";
 
 // Page publique d'un produit.
@@ -13,16 +16,15 @@ async function getProduct(slug: string, productSlug: string) {
   const product = await prisma.product.findFirst({
     where: { slug: productSlug, store: { slug } },
     include: {
-      store: { select: { id: true, name: true, slug: true, color: true, logoUrl: true, whatsapp: true, ownerId: true } },
+      store: { select: { id: true, name: true, slug: true, color: true, logoUrl: true, whatsapp: true, showReviews: true } },
       _count: { select: { files: true } },
     },
   });
   if (!product) return null;
   if (product.status === "PUBLISHED") return { product, preview: false };
 
-  // Un brouillon n'est visible que par son vendeur (aperçu).
-  const user = await getCurrentUser();
-  return user?.id === product.store.ownerId ? { product, preview: true } : null;
+  // Un brouillon n'est visible que par l'équipe de la boutique (aperçu).
+  return (await canManageStore(product.storeId)) ? { product, preview: true } : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/s/[slug]/[productSlug]">): Promise<Metadata> {
@@ -40,16 +42,21 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]/[product
   };
 }
 
-function whatsappLink(number: string, text: string) {
-  return `https://wa.me/${number.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(text)}`;
-}
-
-export default async function ProductPage({ params }: PageProps<"/s/[slug]/[productSlug]">) {
+export default async function ProductPage({ params, searchParams }: PageProps<"/s/[slug]/[productSlug]">) {
   const { slug, productSlug } = await params;
+  const { promo } = await searchParams;
   const found = await getProduct(slug, productSlug);
   if (!found) notFound();
   const { product, preview } = found;
   const { store } = product;
+
+  const reviewFilter = { productId: product.id, approved: true };
+  const [reviews, rating] = store.showReviews
+    ? await Promise.all([
+        prisma.review.findMany({ where: reviewFilter, orderBy: { createdAt: "desc" }, take: 20 }),
+        prisma.review.aggregate({ where: reviewFilter, _avg: { rating: true }, _count: true }),
+      ])
+    : [[], null];
 
   const discount =
     product.pricingType === "FIXED" && product.comparePrice && product.comparePrice > product.price
@@ -58,6 +65,7 @@ export default async function ProductPage({ params }: PageProps<"/s/[slug]/[prod
 
   return (
     <div className="min-h-screen bg-white">
+      {!preview && <TrackVisit storeId={store.id} productId={product.id} />}
       {preview && (
         <div className="bg-sun px-4 py-2 text-center text-sm font-semibold text-ink">
           Aperçu d&apos;un brouillon : seul vous voyez cette page.{" "}
@@ -111,6 +119,13 @@ export default async function ProductPage({ params }: PageProps<"/s/[slug]/[prod
             </p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{product.name}</h1>
 
+            {rating !== null && rating._count > 0 && (
+              <a href="#avis" className="mt-3 inline-flex items-center gap-2 text-sm text-slate-600 hover:text-ink">
+                <Stars rating={rating._avg.rating ?? 0} />
+                <span className="font-semibold">{(rating._avg.rating ?? 0).toFixed(1).replace(".", ",")}</span> ({rating._count} avis)
+              </a>
+            )}
+
             <div className="mt-5 flex items-baseline gap-3">
               <span className="text-3xl font-extrabold">
                 {product.pricingType === "FREE"
@@ -133,7 +148,7 @@ export default async function ProductPage({ params }: PageProps<"/s/[slug]/[prod
               </p>
             ) : (
               <Link
-                href={`/s/${store.slug}/${product.slug}/checkout`}
+                href={`/s/${store.slug}/${product.slug}/checkout${typeof promo === "string" ? `?promo=${encodeURIComponent(promo)}` : ""}`}
                 className="mt-6 block w-full rounded-2xl px-6 py-4 text-center text-base font-bold text-white transition hover:opacity-90"
                 style={{ background: store.color }}
               >
@@ -172,6 +187,24 @@ export default async function ProductPage({ params }: PageProps<"/s/[slug]/[prod
               <FileText size={20} className="text-slate-400" /> Description
             </h2>
             <div className="mt-4 whitespace-pre-line text-base leading-relaxed text-slate-700">{product.description}</div>
+          </section>
+        )}
+
+        {reviews.length > 0 && (
+          <section id="avis" className="mt-12 max-w-3xl scroll-mt-6">
+            <h2 className="text-xl font-bold">Avis des clients</h2>
+            <ul className="mt-4 space-y-4">
+              {reviews.map((review) => (
+                <li key={review.id} className="rounded-2xl border border-slate-100 p-5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Stars rating={review.rating} />
+                    <span className="text-sm font-bold">{review.authorName}</span>
+                    <span className="text-xs text-slate-500">Achat vérifié · {formatDate(review.createdAt)}</span>
+                  </div>
+                  {review.comment && <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700">{review.comment}</p>}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
       </main>

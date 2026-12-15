@@ -6,16 +6,16 @@ import { UPLOAD_RULES, formatBytes, safeFileName, uploadFolder, type UploadKind 
 export function checkFile(file: File, kind: UploadKind): string | null {
   const rules = UPLOAD_RULES[kind];
   if (file.size > rules.maxBytes) return `« ${file.name} » dépasse ${formatBytes(rules.maxBytes)}.`;
-  if (rules.contentTypes && !rules.contentTypes.includes(file.type)) return "Format non pris en charge : utilisez JPG, PNG, WebP ou GIF.";
+  if (rules.contentTypes && !rules.contentTypes.includes(file.type)) return "Format non pris en charge : utilisez JPG, PNG ou WebP.";
   return null;
 }
 
 export async function uploadFile(
   file: File,
-  target: { storeId: string; productId: string; kind: UploadKind },
+  target: { storeId: string; productId?: string; kind: UploadKind },
   onProgress: (percentage: number) => void,
 ) {
-  const pathname = `${uploadFolder(target.storeId, target.productId, target.kind)}/${safeFileName(file.name)}`;
+  const pathname = `${uploadFolder(target.storeId, target.productId ?? "", target.kind)}/${safeFileName(file.name)}`;
   try {
     return await upload(pathname, file, {
       access: "public",

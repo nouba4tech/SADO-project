@@ -16,21 +16,22 @@ import {
   Wallet,
   X,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 
-const items = [
+const items: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolean }[] = [
   { href: "", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/products", label: "Produits", icon: Boxes },
   { href: "/sales", label: "Ventes", icon: ReceiptText },
-  { href: "/transactions", label: "Transactions", icon: Wallet },
+  { href: "/transactions", label: "Transactions", icon: Wallet, ownerOnly: true },
   { href: "/carts", label: "Paniers", icon: ShoppingCart },
   { href: "/analytics", label: "Analytiques", icon: TrendingUp },
   { href: "/automations", label: "Automatisation", icon: Zap },
   { href: "/more", label: "Autres", icon: LayoutGrid },
-  { href: "/settings", label: "Paramètres", icon: Settings },
+  { href: "/settings", label: "Paramètres", icon: Settings, ownerOnly: true },
 ];
 
-export function Sidebar({ storeId }: { storeId: string }) {
+export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolean }) {
   const pathname = usePathname();
   // Le menu mobile reste ouvert tant qu'on est sur la page où il a été ouvert :
   // il se ferme donc de lui-même après une navigation.
@@ -41,7 +42,7 @@ export function Sidebar({ storeId }: { storeId: string }) {
 
   const nav = (
     <nav className="space-y-1 px-3">
-      {items.map(({ href, label, icon: Icon }) => {
+      {items.filter((item) => isOwner || !item.ownerOnly).map(({ href, label, icon: Icon }) => {
         const target = base + href;
         const active = href === "" ? pathname === base : pathname.startsWith(target);
         return (

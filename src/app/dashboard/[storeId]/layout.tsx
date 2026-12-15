@@ -7,14 +7,14 @@ import { UserMenu } from "./user-menu";
 
 export default async function StoreLayout({ children, params }: LayoutProps<"/dashboard/[storeId]">) {
   const { storeId } = await params;
-  const { user, store } = await requireStore(storeId);
+  const { user, store, isOwner } = await requireStore(storeId);
 
   return (
     <div className="min-h-screen bg-canvas">
       <div className="lg:pl-60">
         <header className="sticky top-0 z-20 border-b border-slate-200 bg-white">
           <div className="flex h-[72px] items-center gap-3 px-4 sm:px-6">
-            <Sidebar storeId={store.id} />
+            <Sidebar storeId={store.id} isOwner={isOwner} />
             <Link
               href="/dashboard"
               className="flex min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50"
@@ -27,7 +27,7 @@ export default async function StoreLayout({ children, params }: LayoutProps<"/da
               <Link href={`/s/${store.slug}`} target="_blank" className="btn-primary hidden sm:inline-flex">
                 Voir ma boutique <ExternalLink size={15} />
               </Link>
-              <UserMenu name={user.name} email={user.email} initials={initials(user.name)} />
+              <UserMenu name={user.name} email={user.email} initials={initials(user.name)} isAdmin={user.role === "ADMIN"} />
             </div>
           </div>
         </header>

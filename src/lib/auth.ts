@@ -20,10 +20,35 @@ export async function requireUser() {
   return user;
 }
 
-// Vérifie que la boutique existe ET appartient à l'utilisateur connecté.
+// Filtre Prisma : boutiques dont l'utilisateur est propriétaire ou membre de l'équipe.
+export function accessibleBy(userId: string) {
+  return { OR: [{ ownerId: userId }, { members: { some: { userId } } }] };
+}
+
+export async function canManageStore(storeId: string) {
+  const user = await getCurrentUser();
+  if (!user) return false;
+  return (await prisma.store.count({ where: { id: storeId, ...accessibleBy(user.id) } })) > 0;
+}
+
+// Vérifie que la boutique existe ET que l'utilisateur connecté en fait partie.
 export const requireStore = cache(async (storeId: string) => {
   const user = await requireUser();
-  const store = await prisma.store.findFirst({ where: { id: storeId, ownerId: user.id } });
+  const store = await prisma.store.findFirst({ where: { id: storeId, ...accessibleBy(user.id) } });
   if (!store) notFound();
-  return { user, store };
+  return { user, store, isOwner: store.ownerId === user.id };
 });
+
+// Argent, paramètres et équipe : réservés au propriétaire.
+export async function requireStoreOwner(storeId: string) {
+  const access = await requireStore(storeId);
+  if (!access.isOwner) notFound();
+  return access;
+}
+
+// Équipe SADO (rôle ADMIN, attribué avec "npm run make-admin").
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.role !== "ADMIN") notFound();
+  return user;
+}

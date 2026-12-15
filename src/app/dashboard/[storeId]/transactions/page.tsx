@@ -1,9 +1,119 @@
 import type { Metadata } from "next";
-import { Wallet } from "lucide-react";
-import { ComingSoon } from "@/components/coming-soon";
+import { Download, FlaskConical, Wallet } from "lucide-react";
+import { Badge, EmptyState, PAGE_SIZE, PageHeader, Pagination, TestBadge, pageNumber } from "@/components/dashboard-ui";
+import { requireStoreOwner } from "@/lib/auth";
+import { MIN_WITHDRAWAL, getBalance } from "@/lib/balance";
+import { formatDate, formatDateTime, formatFCFA } from "@/lib/format";
+import { SALE_HOLD_DAYS } from "@/lib/orders";
+import { paymentsAreLive } from "@/lib/payments";
+import { prisma } from "@/lib/prisma";
+import { PayoutForm, WithdrawForm } from "./forms";
 
 export const metadata: Metadata = { title: "Transactions" };
 
-export default function Page() {
-  return <ComingSoon title="Transactions" icon={Wallet} phase={4} description="Suivez votre solde, vos gains en attente et demandez vos retraits vers Airtel Money ou Moov Money." />;
+export default async function TransactionsPage({ params, searchParams }: PageProps<"/dashboard/[storeId]/transactions">) {
+  const { storeId } = await params;
+  await requireStoreOwner(storeId);
+  const page = pageNumber((await searchParams).page);
+
+  const [balance, payout, count, rows] = await Promise.all([
+    getBalance(storeId),
+    prisma.payoutMethod.findUnique({ where: { storeId } }),
+    prisma.transaction.count({ where: { storeId } }),
+    prisma.transaction.findMany({
+      where: { storeId },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { withdrawal: { select: { note: true } } },
+    }),
+  ]);
+  const now = new Date();
+
+  return (
+    <div>
+      <PageHeader title="Transactions" description="Votre solde, vos gains et vos retraits.">
+        <a href={`/dashboard/${storeId}/export/transactions`} className="btn-outline">
+          <Download size={16} /> Exporter (CSV)
+        </a>
+      </PageHeader>
+
+      {!paymentsAreLive() && (
+        <p className="mt-6 flex items-start gap-2 rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">
+          <FlaskConical size={16} className="mt-0.5 shrink-0" />
+          Mode test : ces montants sont fictifs. Ils disparaîtront de votre solde à l&apos;ouverture des vrais paiements.
+        </p>
+      )}
+
+      <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {[
+          { label: "Disponible", value: balance.available, hint: "Retirable maintenant" },
+          { label: "En attente", value: balance.pending, hint: `Retirable ${SALE_HOLD_DAYS} jours après la vente` },
+          { label: "Retraits en cours", value: balance.withdrawing, hint: "Demandés, pas encore versés" },
+          { label: "Déjà retiré", value: balance.withdrawn, hint: "Versé sur votre Mobile Money" },
+        ].map((s, i) => (
+          <div key={s.label} className={i === 0 ? "rounded-2xl bg-brand p-4 text-white sm:p-5" : "card p-4 sm:p-5"}>
+            <dt className={`text-sm font-semibold ${i === 0 ? "text-white" : "text-slate-600"}`}>{s.label}</dt>
+            <dd className="mt-2 text-lg font-extrabold tracking-tight sm:text-2xl">{formatFCFA(s.value)}</dd>
+            <dd className={`mt-1 text-xs ${i === 0 ? "text-white" : "text-slate-500"}`}>{s.hint}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-6 grid gap-6 md:grid-cols-2">
+        <section className="card p-6">
+          <h2 className="mb-4 text-lg font-bold">Retirer mes gains</h2>
+          {payout ? (
+            <WithdrawForm storeId={storeId} min={formatFCFA(MIN_WITHDRAWAL)} />
+          ) : (
+            <p className="text-sm text-slate-500">Enregistrez d&apos;abord le numéro Mobile Money qui recevra vos retraits.</p>
+          )}
+        </section>
+        <section className="card p-6">
+          <h2 className="mb-4 text-lg font-bold">Compte de retrait</h2>
+          <PayoutForm storeId={storeId} provider={payout?.provider} phone={payout?.phone} />
+        </section>
+      </div>
+
+      {count === 0 ? (
+        <EmptyState icon={Wallet} title="Aucun mouvement" text="Vos ventes et vos retraits apparaîtront ici." />
+      ) : (
+        <section className="mt-6">
+          <h2 className="text-lg font-bold">Historique</h2>
+          <ul className="card mt-4 divide-y divide-slate-100 overflow-hidden">
+            {rows.map((t) => {
+              const refused = t.status === "REJECTED" || t.status === "FAILED";
+              const held = t.type === "SALE" && t.availableAt && t.availableAt > now;
+              return (
+                <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 text-sm sm:px-5">
+                  <span className="min-w-0 flex-1 basis-56">
+                    <span className="block font-semibold">{t.description}</span>
+                    <span className="block text-xs text-slate-500">
+                      {formatDateTime(t.createdAt)}
+                      {t.withdrawal?.note && ` · ${t.withdrawal.note}`}
+                    </span>
+                  </span>
+                  <TestBadge test={t.test} />
+                  {refused ? (
+                    <Badge tone="red">Refusé</Badge>
+                  ) : t.status === "PENDING" ? (
+                    <Badge tone="amber">En cours</Badge>
+                  ) : held ? (
+                    <Badge tone="gray">Retirable le {formatDate(t.availableAt!)}</Badge>
+                  ) : (
+                    <Badge tone="green">{t.type === "WITHDRAWAL" ? "Versé" : "Disponible"}</Badge>
+                  )}
+                  <span className={`w-32 text-right font-bold ${refused ? "text-slate-400 line-through" : t.amount > 0 ? "text-emerald-600" : "text-ink"}`}>
+                    {t.amount > 0 ? "+" : "-"}
+                    {formatFCFA(Math.abs(t.amount))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <Pagination base={`/dashboard/${storeId}/transactions`} page={page} total={count} />
+        </section>
+      )}
+    </div>
+  );
 }

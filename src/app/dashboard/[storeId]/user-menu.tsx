@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut, Store } from "lucide-react";
+import { ChevronDown, LogOut, ShieldCheck, Store, UserRound } from "lucide-react";
 import { logout } from "../../(auth)/actions";
 
-export function UserMenu({ name, email, initials }: { name: string; email: string; initials: string }) {
+export function UserMenu({ name, email, initials, isAdmin }: { name: string; email: string; initials: string; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -38,6 +38,14 @@ export function UserMenu({ name, email, initials }: { name: string; email: strin
           <Link href="/dashboard" className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium hover:bg-slate-50">
             <Store size={16} /> Mes boutiques
           </Link>
+          <Link href="/dashboard/account" className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium hover:bg-slate-50">
+            <UserRound size={16} /> Mon compte
+          </Link>
+          {isAdmin && (
+            <Link href="/admin" className="flex items-center gap-2.5 px-4 py-2.5 text-sm font-medium hover:bg-slate-50">
+              <ShieldCheck size={16} /> Administration
+            </Link>
+          )}
           <form action={logout}>
             <button className="flex w-full items-center gap-2.5 px-4 py-2.5 text-sm font-medium text-flame hover:bg-flame-50">
               <LogOut size={16} /> Se déconnecter

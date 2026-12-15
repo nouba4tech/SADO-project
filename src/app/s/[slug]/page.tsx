@@ -3,11 +3,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MessageCircle, PackageOpen, Store } from "lucide-react";
+import { TrackVisit } from "@/components/track-visit";
 import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
+import { safeHttpUrl, whatsappLink } from "@/lib/links";
 import { prisma } from "@/lib/prisma";
 
-// Vitrine publique d'une boutique. L'achat arrive en phase 3.
+// Vitrine publique d'une boutique.
 
 async function getStore(slug: string) {
   return prisma.store.findUnique({
@@ -28,17 +30,23 @@ export async function generateMetadata({ params }: PageProps<"/s/[slug]">): Prom
   return store ? { title: store.name, description: store.description ?? undefined } : {};
 }
 
-function whatsappLink(number: string) {
-  return `https://wa.me/${number.replace(/[^0-9]/g, "")}`;
-}
-
 export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">) {
   const { slug } = await params;
   const store = await getStore(slug);
   if (!store) notFound();
 
+  const contacts = [
+    { label: "Facebook", href: safeHttpUrl(store.facebook) },
+    { label: "Instagram", href: safeHttpUrl(store.instagram) },
+    { label: "TikTok", href: safeHttpUrl(store.tiktok) },
+    { label: "LinkedIn", href: safeHttpUrl(store.linkedin) },
+    { label: store.contactEmail, href: store.contactEmail && `mailto:${store.contactEmail}` },
+    { label: store.contactPhone, href: store.contactPhone && `tel:${store.contactPhone.replace(/[^0-9+]/g, "")}` },
+  ].filter((c) => c.href);
+
   return (
     <div className="min-h-screen bg-white" style={{ ["--store" as string]: store.color }}>
+      <TrackVisit storeId={store.id} />
       <header className="border-b border-slate-100">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-6">
           <span className="grid h-9 w-9 place-items-center rounded-xl text-sm font-bold text-white" style={{ background: store.color }}>
@@ -103,6 +111,15 @@ export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">)
       </main>
 
       <footer className="border-t border-slate-100 py-8 text-center text-sm text-slate-500">
+        {contacts.length > 0 && (
+          <p className="mb-4 flex flex-wrap justify-center gap-x-5 gap-y-2 px-6">
+            {contacts.map((c) => (
+              <a key={c.label} href={c.href!} target={c.href!.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" className="font-semibold text-slate-600 hover:text-ink">
+                {c.label}
+              </a>
+            ))}
+          </p>
+        )}
         Boutique propulsée par{" "}
         <Link href="/" className="font-bold text-brand">
           SADO

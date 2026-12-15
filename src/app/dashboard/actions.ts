@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireStore, requireUser } from "@/lib/auth";
+import { requireStoreOwner, requireUser } from "@/lib/auth";
+import { deleteBlobs, isLogoUrl } from "@/lib/blob";
 import { slugify } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
 
@@ -28,6 +29,14 @@ const optionalText = (max: number) =>
     .trim()
     .max(max, `${max} caractères maximum.`)
     .transform((v) => v || null);
+
+// "facebook.com/maboutique" -> "https://facebook.com/maboutique"
+const socialLink = z
+  .string()
+  .trim()
+  .max(200, "200 caractères maximum.")
+  .transform((v) => (!v ? null : /^https?:\/\//i.test(v) ? v : `https://${v}`))
+  .refine((v) => v === null || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v), "Collez le lien complet de votre page (https://...).");
 
 const createSchema = z.object({
   name: z.string().trim().min(2, "Donnez un nom à votre boutique.").max(60),
@@ -80,10 +89,10 @@ const settingsSchema = z.object({
     .pipe(z.string().email("Adresse e-mail invalide.").nullable()),
   contactPhone: optionalText(30),
   whatsapp: optionalText(30),
-  facebook: optionalText(200),
-  instagram: optionalText(200),
-  tiktok: optionalText(200),
-  linkedin: optionalText(200),
+  facebook: socialLink,
+  instagram: socialLink,
+  tiktok: socialLink,
+  linkedin: socialLink,
   showReviews: z.boolean(),
   recoveryEmails: z.boolean(),
 });
@@ -93,7 +102,7 @@ export async function updateStoreSettings(
   _: StoreFormState,
   formData: FormData,
 ): Promise<StoreFormState> {
-  await requireStore(storeId);
+  await requireStoreOwner(storeId);
   const text = (key: string) => String(formData.get(key) ?? "");
   const parsed = settingsSchema.safeParse({
     name: text("name"),
@@ -114,4 +123,14 @@ export async function updateStoreSettings(
   await prisma.store.update({ where: { id: storeId }, data: parsed.data });
   revalidatePath(`/dashboard/${storeId}`, "layout");
   return { success: "Modifications enregistrées." };
+}
+
+export async function setStoreLogo(storeId: string, url: string | null): Promise<{ error?: string }> {
+  const { store } = await requireStoreOwner(storeId);
+  if (url !== null && !isLogoUrl(url, storeId)) return { error: "Image refusée." };
+  await prisma.store.update({ where: { id: storeId }, data: { logoUrl: url } });
+  if (store.logoUrl !== url) await deleteBlobs([store.logoUrl]);
+  revalidatePath(`/dashboard/${storeId}`, "layout");
+  revalidatePath(`/s/${store.slug}`, "layout");
+  return {};
 }
