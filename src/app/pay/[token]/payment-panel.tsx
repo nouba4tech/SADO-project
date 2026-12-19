@@ -6,6 +6,7 @@ import { Field, FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
 import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payments";
 import { confirmOtp, refreshPayment, retryPayment } from "./actions";
+import { textOn } from "@/lib/storefront";
 
 type Props = {
   token: string;
@@ -56,7 +57,7 @@ export function PaymentPanel({ token, color, provider, phone, payment }: Props) 
           ) : payment.action === "redirect" && payment.url ? (
             <>
               <p className="my-4">Terminez le paiement sur la page de votre opérateur.</p>
-              <a href={payment.url} className={buttonClass} style={{ background: color }}>
+              <a href={payment.url} className={buttonClass} style={{ background: color, color: textOn(color) }}>
                 <ExternalLink size={18} /> Continuer
               </a>
             </>
@@ -95,7 +96,7 @@ function OtpForm({ token, color, ussd }: { token: string; color: string; ussd: s
     <form action={action} className="mt-4 space-y-4 text-left" noValidate>
       <FormError message={state.error} />
       <Field label="Code de confirmation" name="otp" inputMode="numeric" autoComplete="one-time-code" required hint={ussd ? `Composez ${ussd} pour obtenir le code.` : "Le code vous a été envoyé par SMS."} />
-      <SubmitButton className={buttonClass} style={{ background: color }}>
+      <SubmitButton className={buttonClass} style={{ background: color, color: textOn(color) }}>
         Valider le paiement
       </SubmitButton>
     </form>
@@ -118,7 +119,7 @@ function RetryForm({ token, color, provider, phone, again }: { token: string; co
         </select>
       </label>
       <Field label="Numéro qui paie" name="phone" type="tel" required defaultValue={state.values?.phone ?? phone} />
-      <SubmitButton className={buttonClass} style={{ background: color }}>
+      <SubmitButton className={buttonClass} style={{ background: color, color: textOn(color) }}>
         {again ? "Réessayer" : "Payer"}
       </SubmitButton>
     </form>

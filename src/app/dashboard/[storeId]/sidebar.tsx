@@ -10,7 +10,6 @@ import {
   LayoutDashboard,
   Menu,
   ReceiptText,
-  Settings,
   ShoppingCart,
   TrendingUp,
   Wallet,
@@ -25,10 +24,9 @@ const items: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolea
   { href: "/sales", label: "Ventes", icon: ReceiptText },
   { href: "/transactions", label: "Transactions", icon: Wallet, ownerOnly: true },
   { href: "/carts", label: "Paniers", icon: ShoppingCart },
-  { href: "/analytics", label: "Analytiques", icon: TrendingUp },
   { href: "/automations", label: "Automatisation", icon: Zap },
+  { href: "/analytics", label: "Analytiques", icon: TrendingUp },
   { href: "/more", label: "Autres", icon: LayoutGrid },
-  { href: "/settings", label: "Paramètres", icon: Settings, ownerOnly: true },
 ];
 
 export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolean }) {
@@ -44,7 +42,7 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
     <nav className="space-y-1 px-3">
       {items.filter((item) => isOwner || !item.ownerOnly).map(({ href, label, icon: Icon }) => {
         const target = base + href;
-        const active = href === "" ? pathname === base : pathname.startsWith(target);
+        const active = href === "" ? pathname === base : pathname.startsWith(target) || (href === "/more" && pathname === `${base}/settings`);
         return (
           <Link
             key={label}

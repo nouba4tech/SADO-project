@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Copy, Eye, EyeOff, Loader2, MoreHorizontal, Rocket, Trash2 } from "lucide-react";
+import { ShareButton } from "@/components/share";
 import { deleteProduct, duplicateProduct, setProductStatus } from "../actions";
 
-type Props = { storeId: string; productId: string; published: boolean; previewHref: string };
+type Props = { storeId: string; productId: string; published: boolean; previewHref: string; name: string; link: string };
 
-export function ProductActions({ storeId, productId, published, previewHref }: Props) {
+export function ProductActions({ storeId, productId, published, previewHref, name, link }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -32,14 +33,18 @@ export function ProductActions({ storeId, productId, published, previewHref }: P
 
   return (
     <div className="flex flex-col items-end gap-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {published && <ShareButton url={link} title={name} text={name} className="btn-primary" />}
         <a href={previewHref} target="_blank" rel="noopener noreferrer" className="btn-outline">
           <Eye size={16} /> Aperçu
         </a>
         <button
           type="button"
           disabled={pending}
-          onClick={() => run(() => setProductStatus(storeId, productId, !published))}
+          onClick={() => {
+            if (!published && !confirm("Publier ce produit ? Vous confirmez en être l'auteur ou avoir le droit de le vendre.")) return;
+            run(() => setProductStatus(storeId, productId, !published));
+          }}
           className={published ? "btn-outline" : "btn-primary"}
         >
           {pending ? <Loader2 size={16} className="animate-spin" /> : published ? <EyeOff size={16} /> : <Rocket size={16} />}

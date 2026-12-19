@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarCheck, Download, FileText, MessageCircle, ShieldCheck, Smartphone, Store, Zap } from "lucide-react";
 import { LegalLinks } from "@/components/legal-links";
 import { Stars } from "@/components/stars";
+import { Pixel } from "@/components/pixel";
 import { TrackVisit } from "@/components/track-visit";
 import { canManageStore } from "@/lib/auth";
 import { formatDate, formatFCFA, initials } from "@/lib/format";
 import { whatsappLink } from "@/lib/links";
 import { prisma } from "@/lib/prisma";
+import { accent, hasPixel, textOn } from "@/lib/storefront";
+import { movedOrNotFound } from "@/lib/store-moved";
 
 // Page publique d'un produit.
 
@@ -17,7 +19,7 @@ async function getProduct(slug: string, productSlug: string) {
   const product = await prisma.product.findFirst({
     where: { slug: productSlug, store: { slug, suspendedAt: null } },
     include: {
-      store: { select: { id: true, name: true, slug: true, color: true, logoUrl: true, whatsapp: true, showReviews: true } },
+      store: { select: { id: true, name: true, slug: true, color: true, logoUrl: true, whatsapp: true, showReviews: true, facebookPixel: true, googleAnalytics: true, tiktokPixel: true } },
       _count: { select: { files: true } },
     },
   });
@@ -47,7 +49,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   const { slug, productSlug } = await params;
   const { promo } = await searchParams;
   const found = await getProduct(slug, productSlug);
-  if (!found) notFound();
+  if (!found) return movedOrNotFound(slug, `/${productSlug}`);
   const { product, preview } = found;
   const { store } = product;
 
@@ -67,6 +69,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   return (
     <div className="min-h-screen bg-white">
       {!preview && <TrackVisit storeId={store.id} productId={product.id} />}
+      {!preview && hasPixel(store) && <Pixel storeId={store.id} event="ViewContent" productId={product.id} value={product.price} />}
       {preview && (
         <div className="bg-sun px-4 py-2 text-center text-sm font-semibold text-ink">
           Aperçu d&apos;un brouillon : seul vous voyez cette page.{" "}
@@ -79,7 +82,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <header className="border-b border-slate-100">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-6">
           <Link href={`/s/${store.slug}`} className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color }}>
+            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color, color: textOn(store.color) }}>
               {store.logoUrl ? <Image src={store.logoUrl} alt="" width={36} height={36} /> : initials(store.name)}
             </span>
             <span className="font-bold">{store.name}</span>
@@ -89,7 +92,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               href={whatsappLink(store.whatsapp, `Bonjour, j'ai une question sur « ${product.name} ».`)}
               target="_blank"
               rel="noopener noreferrer"
-              className="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50"
+              className="ml-auto inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50"
             >
               <MessageCircle size={16} /> Une question ?
             </a>
@@ -115,7 +118,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
           </div>
 
           <div className="lg:pt-2">
-            <p className="text-sm font-semibold" style={{ color: store.color }}>
+            <p className="text-sm font-semibold" style={{ color: accent(store.color) }}>
               {product.type === "DIGITAL" ? "Produit digital" : "Service"}
             </p>
             <h1 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">{product.name}</h1>
@@ -151,7 +154,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
               <Link
                 href={`/s/${store.slug}/${product.slug}/checkout${typeof promo === "string" ? `?promo=${encodeURIComponent(promo)}` : ""}`}
                 className="mt-6 block w-full rounded-2xl px-6 py-4 text-center text-base font-bold text-white transition hover:opacity-90"
-                style={{ background: store.color }}
+                style={{ background: store.color, color: textOn(store.color) }}
               >
                 {product.ctaLabel}
               </Link>

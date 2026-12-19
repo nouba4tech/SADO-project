@@ -3,9 +3,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Bookmark, CheckCircle2, Download, ExternalLink, FileText, MessageCircle, Store } from "lucide-react";
+import { Pixel } from "@/components/pixel";
+import { priceLabel } from "@/components/product-ui";
 import { formatDate, formatFCFA, initials } from "@/lib/format";
 import { whatsappLink } from "@/lib/links";
 import { prisma } from "@/lib/prisma";
+import { hasPixel, textOn } from "@/lib/storefront";
 import { formatBytes } from "@/lib/uploads";
 import { ReviewForm } from "./review-form";
 
@@ -20,7 +23,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
     where: { accessToken: token },
     include: {
       customer: { select: { firstName: true, email: true } },
-      store: { select: { name: true, slug: true, color: true, logoUrl: true, whatsapp: true, contactEmail: true, showReviews: true } },
+      store: { select: { name: true, slug: true, color: true, logoUrl: true, whatsapp: true, contactEmail: true, showReviews: true, facebookPixel: true, googleAnalytics: true, tiktokPixel: true } },
       items: {
         include: {
           product: {
@@ -31,6 +34,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
               afterSaleAction: true,
               afterSaleMessage: true,
               afterSaleUrl: true,
+              upsellId: true,
               files: { orderBy: { createdAt: "asc" }, select: { id: true, name: true, size: true } },
             },
           },
@@ -49,12 +53,30 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
       })
     : [];
 
+  // Offres complémentaires choisies par le vendeur, sauf ce que le client possède déjà.
+  const upsellIds = order.items.flatMap((i) => i.product.upsellId ?? []);
+  const offers = upsellIds.length
+    ? await prisma.product.findMany({
+        where: {
+          id: { in: upsellIds },
+          storeId: order.storeId,
+          status: "PUBLISHED",
+          store: { suspendedAt: null },
+          orderItems: { none: { order: { customerId: order.customerId, status: "COMPLETED" } } },
+        },
+        select: { id: true, name: true, slug: true, coverUrl: true, pricingType: true, price: true, minPrice: true, comparePrice: true },
+      })
+    : [];
+
   return (
     <div className="min-h-screen bg-canvas">
+      {hasPixel(store) && !order.test && order.total > 0 && (
+        <Pixel storeId={order.storeId} event="Purchase" productId={order.items[0]?.productId} value={order.total} reference={order.reference} />
+      )}
       <header className="border-b border-slate-100 bg-white">
         <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-6">
           <Link href={`/s/${store.slug}`} className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color }}>
+            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color, color: textOn(store.color) }}>
               {store.logoUrl ? <Image src={store.logoUrl} alt="" width={36} height={36} /> : initials(store.name)}
             </span>
             <span className="font-bold">{store.name}</span>
@@ -105,7 +127,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold text-white transition hover:opacity-90"
-                      style={{ background: store.color }}
+                      style={{ background: store.color, color: textOn(store.color) }}
                     >
                       <ExternalLink size={18} /> Accéder à mon contenu
                     </a>
@@ -129,7 +151,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
                             <a
                               href={`/access/${token}/download/${file.id}`}
                               className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-white"
-                              style={{ background: store.color }}
+                              style={{ background: store.color, color: textOn(store.color) }}
                             >
                               <Download size={16} /> Télécharger
                             </a>
@@ -151,6 +173,31 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
             );
           })}
         </div>
+
+        {offers.length > 0 && (
+          <section className="mt-10">
+            <h2 className="text-lg font-bold">Pour aller plus loin</h2>
+            <ul className="mt-4 space-y-3">
+              {offers.map((offer) => (
+                <li key={offer.id} className="card flex flex-wrap items-center gap-4 p-4">
+                  <span className="relative grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
+                    {offer.coverUrl ? <Image src={offer.coverUrl} alt="" fill sizes="112px" className="object-cover" /> : <Store size={22} className="text-slate-300" />}
+                  </span>
+                  <span className="min-w-0 flex-1 basis-40">
+                    <span className="block font-bold">{offer.name}</span>
+                    <span className="text-sm font-bold">
+                      {priceLabel(offer)}
+                      {offer.pricingType === "FIXED" && offer.comparePrice && <s className="ml-2 font-normal text-slate-400">{formatFCFA(offer.comparePrice)}</s>}
+                    </span>
+                  </span>
+                  <Link href={`/s/${store.slug}/${offer.slug}?src=offre`} className="rounded-xl px-4 py-2.5 text-sm font-bold" style={{ background: store.color, color: textOn(store.color) }}>
+                    Découvrir
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {(store.whatsapp || store.contactEmail) && (
           <div className="mt-8 text-center text-sm text-slate-500">

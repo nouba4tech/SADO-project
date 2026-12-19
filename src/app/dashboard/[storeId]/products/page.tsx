@@ -5,6 +5,8 @@ import { Boxes, ImageIcon, Plus, Search } from "lucide-react";
 import { requireStore } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { StatusBadge, priceLabel } from "@/components/product-ui";
+import { ShareButton } from "@/components/share";
+import { appUrl } from "@/lib/app-url";
 import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Produits" };
@@ -18,7 +20,7 @@ const FILTERS = [
 
 export default async function ProductsPage({ params, searchParams }: PageProps<"/dashboard/[storeId]/products">) {
   const { storeId } = await params;
-  await requireStore(storeId);
+  const { store } = await requireStore(storeId);
   const sp = await searchParams;
   const filter = FILTERS.some((f) => f.key === sp.status) ? (sp.status as string) : "all";
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
@@ -34,6 +36,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
       select: {
         id: true,
         name: true,
+        slug: true,
         type: true,
         status: true,
         pricingType: true,
@@ -107,8 +110,8 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
           ) : (
             <ul className="card mt-4 divide-y divide-slate-100 overflow-hidden">
               {products.map((p) => (
-                <li key={p.id}>
-                  <Link href={`${base}/${p.id}`} className="flex items-center gap-4 px-4 py-3 transition hover:bg-slate-50 sm:px-5">
+                <li key={p.id} className="flex items-center pr-3 transition hover:bg-slate-50 sm:pr-5">
+                  <Link href={`${base}/${p.id}`} className="flex min-w-0 flex-1 items-center gap-4 px-4 py-3 sm:px-5">
                     <span className="relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-slate-100">
                       {p.coverUrl ? (
                         <Image src={p.coverUrl} alt="" fill sizes="56px" className="object-cover" />
@@ -131,6 +134,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
                     </span>
                     <StatusBadge status={p.status} />
                   </Link>
+                  {p.status === "PUBLISHED" && <ShareButton url={`${appUrl()}/s/${store.slug}/${p.slug}`} title={p.name} text={p.name} label="" className="btn-outline px-2.5" />}
                 </li>
               ))}
             </ul>

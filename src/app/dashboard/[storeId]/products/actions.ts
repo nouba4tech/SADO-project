@@ -46,7 +46,7 @@ const pricingSchema = z
   .object({
     pricingType: z.enum(["FIXED", "FREE", "PAY_WHAT_YOU_WANT"]),
     price: amount,
-    comparePrice: amount,
+    salePrice: amount,
     minPrice: amount,
   })
   .transform((v, ctx) => {
@@ -57,11 +57,14 @@ const pricingSchema = z
         ctx.addIssue({ code: "custom", path: ["price"], message: "Le prix doit être d'au moins 100 FCFA." });
         return z.NEVER;
       }
-      if (v.comparePrice !== null && v.comparePrice <= v.price) {
-        ctx.addIssue({ code: "custom", path: ["comparePrice"], message: "L'ancien prix doit être supérieur au prix de vente." });
+      // En base : "price" est toujours le prix payé, "comparePrice" le prix barré.
+      if (v.salePrice === null) return { pricingType: v.pricingType, price: v.price, comparePrice: null, minPrice: null };
+      if (v.salePrice < 100 || v.salePrice >= v.price) {
+        const message = v.salePrice < 100 ? "Le prix réduit doit être d'au moins 100 FCFA." : "Le prix réduit doit être inférieur au prix de vente.";
+        ctx.addIssue({ code: "custom", path: ["salePrice"], message });
         return z.NEVER;
       }
-      return { pricingType: v.pricingType, price: v.price, comparePrice: v.comparePrice, minPrice: null };
+      return { pricingType: v.pricingType, price: v.salePrice, comparePrice: v.price, minPrice: null };
     }
 
     // Prix libre : le client choisit, au moins le minimum (0 = libre total).
@@ -82,7 +85,7 @@ function pricingInput(formData: FormData) {
   return {
     pricingType: String(formData.get("pricingType") ?? "FIXED"),
     price: String(formData.get("price") ?? ""),
-    comparePrice: String(formData.get("comparePrice") ?? ""),
+    salePrice: String(formData.get("salePrice") ?? ""),
     minPrice: String(formData.get("minPrice") ?? ""),
   };
 }
@@ -107,96 +110,115 @@ async function requireProduct(storeId: string, productId: string) {
   return product;
 }
 
+const NOTHING_TO_DELIVER = "Le client ne recevrait rien : ajoutez un fichier à livrer, ou un lien d'accès dans « Après le paiement ».";
+
+// Un produit digital en vente doit toujours livrer quelque chose : un fichier ou un lien.
+async function deliversNothing(p: { id: string; type: string; afterSaleAction: string }) {
+  return p.type === "DIGITAL" && p.afterSaleAction !== "REDIRECT" && (await prisma.productFile.count({ where: { productId: p.id } })) === 0;
+}
+
+const assistantPath = (storeId: string, productId: string, step: number) => `/dashboard/${storeId}/products/${productId}/assistant?step=${step}`;
+
 function refresh(storeId: string, productId?: string) {
   revalidatePath(`/dashboard/${storeId}/products`);
-  if (productId) revalidatePath(`/dashboard/${storeId}/products/${productId}`);
+  if (productId) revalidatePath(`/dashboard/${storeId}/products/${productId}`, "layout");
   revalidatePath(`/dashboard/${storeId}`);
 }
 
-// ---------- Création ----------
+// ---------- Étape 1 de l'assistant : le produit ----------
 
-const createSchema = z.object({
-  name: z.string().trim().min(2, "Donnez un nom à votre produit.").max(120, "120 caractères maximum."),
-  type: z.enum(["DIGITAL", "SERVICE"]),
-});
+const productName = z.string().trim().min(2, "Donnez un nom à votre produit.").max(120, "120 caractères maximum.");
+const productType = z.enum(["DIGITAL", "SERVICE"]);
+const productDescription = z.string().max(10_000, "10 000 caractères maximum.");
+const identitySchema = z.object({ name: productName, type: productType, description: productDescription });
 
-export async function createProduct(storeId: string, _: ProductFormState, formData: FormData): Promise<ProductFormState> {
+// Crée le brouillon, ou met à jour celui en cours quand le vendeur revient en arrière.
+// Renvoie son identifiant : le navigateur envoie ensuite l'image de couverture.
+export async function saveProductIdentity(storeId: string, productId: string | null, formData: FormData): Promise<ProductFormState & { productId?: string }> {
   await requireStore(storeId);
-  const base = createSchema.safeParse({ name: formData.get("name") ?? "", type: formData.get("type") ?? "DIGITAL" });
-  const pricing = pricingSchema.safeParse(pricingInput(formData));
-  if (!base.success || !pricing.success) {
-    return {
-      values: formValues(formData),
-      fieldErrors: {
-        ...(base.success ? {} : issuesToFields(base.error)),
-        ...(pricing.success ? {} : issuesToFields(pricing.error)),
-      },
-    };
-  }
+  const parsed = identitySchema.safeParse({
+    name: formData.get("name") ?? "",
+    type: formData.get("type") ?? "DIGITAL",
+    description: String(formData.get("description") ?? ""),
+  });
+  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error) };
 
+  if (productId) {
+    const product = await requireProduct(storeId, productId);
+    if (product.status === "PUBLISHED") return { error: "Ce produit est déjà publié : modifiez-le depuis sa fiche." };
+    await prisma.product.update({ where: { id: productId }, data: parsed.data });
+    refresh(storeId, productId);
+    return { productId };
+  }
   const product = await prisma.product.create({
     data: {
       storeId,
-      name: base.data.name,
-      type: base.data.type,
-      slug: await uniqueSlug(storeId, slugify(base.data.name)),
-      ...pricing.data,
-      ctaLabel: base.data.type === "SERVICE" ? "Réserver" : "Acheter",
+      ...parsed.data,
+      slug: await uniqueSlug(storeId, slugify(parsed.data.name)),
+      ctaLabel: parsed.data.type === "SERVICE" ? "Réserver" : "Acheter",
     },
   });
   refresh(storeId);
-  redirect(`/dashboard/${storeId}/products/${product.id}?tab=media&created=1`);
+  return { productId: product.id };
 }
 
-// ---------- Informations générales et prix ----------
+// ---------- Fiche du produit ----------
 
-const generalSchema = z.object({
-  name: z.string().trim().min(2, "Donnez un nom à votre produit.").max(120, "120 caractères maximum."),
+const detailsSchema = z.object({
+  name: productName,
   slug: z
     .string()
     .trim()
     .transform((v) => slugify(v))
     .pipe(z.string().min(2, "2 caractères minimum (lettres, chiffres, tirets).")),
-  description: z.string().max(10_000, "10 000 caractères maximum."),
-  type: z.enum(["DIGITAL", "SERVICE"]),
+  type: productType,
   ctaLabel: z.string().trim().min(2, "Texte du bouton trop court.").max(30, "30 caractères maximum."),
 });
 
-export async function updateProductGeneral(
-  storeId: string,
-  productId: string,
-  _: ProductFormState,
-  formData: FormData,
-): Promise<ProductFormState> {
-  await requireProduct(storeId, productId);
-  const text = (key: string) => String(formData.get(key) ?? "");
-  const general = generalSchema.safeParse({
-    name: text("name"),
-    slug: text("slug") || text("name"),
-    description: text("description"),
-    type: text("type"),
-    ctaLabel: text("ctaLabel"),
-  });
-  const pricing = pricingSchema.safeParse(pricingInput(formData));
-  if (!general.success || !pricing.success) {
-    return {
-      values: formValues(formData),
-      fieldErrors: {
-        ...(general.success ? {} : issuesToFields(general.error)),
-        ...(pricing.success ? {} : issuesToFields(pricing.error)),
-      },
-    };
-  }
+export async function updateProductDetails(storeId: string, productId: string, _: ProductFormState, formData: FormData): Promise<ProductFormState> {
+  const product = await requireProduct(storeId, productId);
+  const values = formValues(formData);
+  const parsed = detailsSchema.safeParse({ name: values.name ?? "", slug: values.slug || values.name || "", type: values.type, ctaLabel: values.ctaLabel ?? "" });
+  if (!parsed.success) return { values, fieldErrors: issuesToFields(parsed.error) };
 
-  const clash = await prisma.product.findFirst({
-    where: { storeId, slug: general.data.slug, NOT: { id: productId } },
-    select: { id: true },
-  });
-  if (clash) return { values: formValues(formData), fieldErrors: { slug: "Un autre produit utilise déjà cette adresse." } };
+  const clash = await prisma.product.count({ where: { storeId, slug: parsed.data.slug, NOT: { id: productId } } });
+  if (clash) return { values, fieldErrors: { slug: "Un autre produit utilise déjà cette adresse." } };
+  if (product.status === "PUBLISHED" && (await deliversNothing({ ...product, type: parsed.data.type }))) return { values, error: NOTHING_TO_DELIVER };
 
-  await prisma.product.update({ where: { id: productId }, data: { ...general.data, ...pricing.data } });
+  await prisma.product.update({ where: { id: productId }, data: parsed.data });
   refresh(storeId, productId);
   return { success: "Produit enregistré." };
+}
+
+export async function updateProductDescription(storeId: string, productId: string, _: ProductFormState, formData: FormData): Promise<ProductFormState> {
+  await requireProduct(storeId, productId);
+  const values = formValues(formData);
+  const parsed = productDescription.safeParse(values.description ?? "");
+  if (!parsed.success) return { values, fieldErrors: { description: parsed.error.issues[0]!.message } };
+  await prisma.product.update({ where: { id: productId }, data: { description: parsed.data } });
+  refresh(storeId, productId);
+  return { success: "Description enregistrée." };
+}
+
+// assistant : après l'enregistrement, passe à l'étape suivante.
+export async function updateProductPricing(storeId: string, productId: string, assistant: boolean, _: ProductFormState, formData: FormData): Promise<ProductFormState> {
+  await requireProduct(storeId, productId);
+  const parsed = pricingSchema.safeParse(pricingInput(formData));
+  if (!parsed.success) return { values: formValues(formData), fieldErrors: issuesToFields(parsed.error) };
+  await prisma.product.update({ where: { id: productId }, data: parsed.data });
+  refresh(storeId, productId);
+  if (assistant) redirect(assistantPath(storeId, productId, 3));
+  return { success: "Prix enregistré." };
+}
+
+// Offre complémentaire affichée à l'acheteur juste après son achat.
+export async function updateProductUpsell(storeId: string, productId: string, _: ProductFormState, formData: FormData): Promise<ProductFormState> {
+  await requireProduct(storeId, productId);
+  const upsellId = String(formData.get("upsellId") ?? "") || null;
+  if (upsellId && (upsellId === productId || !(await prisma.product.count({ where: { id: upsellId, storeId } })))) return { error: "Produit introuvable." };
+  await prisma.product.update({ where: { id: productId }, data: { upsellId } });
+  refresh(storeId, productId);
+  return { success: "Offre enregistrée." };
 }
 
 // ---------- Après la vente ----------
@@ -215,16 +237,21 @@ const afterSaleSchema = z.discriminatedUnion("afterSaleAction", [
 export async function updateAfterSale(
   storeId: string,
   productId: string,
+  assistant: boolean,
   _: ProductFormState,
   formData: FormData,
 ): Promise<ProductFormState> {
-  await requireProduct(storeId, productId);
+  const product = await requireProduct(storeId, productId);
   const parsed = afterSaleSchema.safeParse({
     afterSaleAction: formData.get("afterSaleAction"),
     afterSaleMessage: String(formData.get("afterSaleMessage") ?? ""),
     afterSaleUrl: String(formData.get("afterSaleUrl") ?? ""),
   });
   if (!parsed.success) return { values: formValues(formData), fieldErrors: issuesToFields(parsed.error) };
+
+  if (product.status === "PUBLISHED" && (await deliversNothing({ ...product, ...parsed.data }))) {
+    return { values: formValues(formData), error: NOTHING_TO_DELIVER };
+  }
 
   await prisma.product.update({
     where: { id: productId },
@@ -234,6 +261,7 @@ export async function updateAfterSale(
         : { afterSaleAction: "REDIRECT", afterSaleUrl: parsed.data.afterSaleUrl },
   });
   refresh(storeId, productId);
+  if (assistant) redirect(assistantPath(storeId, productId, 4));
   return { success: "Réglages enregistrés." };
 }
 
@@ -305,12 +333,7 @@ export async function setProductStatus(storeId: string, productId: string, publi
 
   if (publish) {
     if (product.pricingType === "FIXED" && product.price < 100) return { error: "Indiquez un prix d'au moins 100 FCFA avant de publier." };
-    if (product.type === "DIGITAL" && product.afterSaleAction !== "REDIRECT") {
-      const files = await prisma.productFile.count({ where: { productId } });
-      if (files === 0) {
-        return { error: "Ajoutez au moins un fichier à livrer (onglet Fichiers), ou un lien d'accès dans « Après la vente »." };
-      }
-    }
+    if (await deliversNothing(product)) return { error: NOTHING_TO_DELIVER };
   }
 
   await prisma.product.update({ where: { id: productId }, data: { status: publish ? "PUBLISHED" : "DRAFT" } });

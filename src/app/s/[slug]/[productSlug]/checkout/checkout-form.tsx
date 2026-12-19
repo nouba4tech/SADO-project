@@ -7,6 +7,7 @@ import { Field, FormError, SubmitButton } from "@/components/form";
 import { formatFCFA } from "@/lib/format";
 import { PAYMENT_METHODS } from "@/lib/payments";
 import { checkPromoCode, startCheckout, type CheckoutState } from "./actions";
+import { textOn } from "@/lib/storefront";
 
 type Props = {
   productId: string;
@@ -195,7 +196,7 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
 
       <SubmitButton
         className="flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold text-white transition hover:opacity-90 disabled:opacity-60"
-        style={{ background: color }}
+        style={{ background: color, color: textOn(color) }}
       >
         {needsPayment ? `Payer ${formatFCFA(due)}` : ctaLabel === "Acheter" ? "Obtenir gratuitement" : ctaLabel}
       </SubmitButton>

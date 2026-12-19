@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { ArrowLeft, FlaskConical, Store } from "lucide-react";
+import { Pixel } from "@/components/pixel";
 import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
 import { paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
+import { hasPixel, textOn } from "@/lib/storefront";
+import { movedOrNotFound } from "@/lib/store-moved";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "Commande", robots: { index: false } };
@@ -16,17 +18,18 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   const sp = await searchParams;
   const product = await prisma.product.findFirst({
     where: { slug: productSlug, status: "PUBLISHED", store: { slug, suspendedAt: null } },
-    include: { store: { select: { name: true, slug: true, color: true, logoUrl: true } } },
+    include: { store: { select: { name: true, slug: true, color: true, logoUrl: true, facebookPixel: true, googleAnalytics: true, tiktokPixel: true } } },
   });
-  if (!product) notFound();
+  if (!product) return movedOrNotFound(slug, `/${productSlug}/checkout`);
   const { store } = product;
 
   return (
     <div className="min-h-screen bg-canvas">
+      {hasPixel(store) && <Pixel storeId={product.storeId} event="InitiateCheckout" productId={product.id} value={product.price} />}
       <header className="border-b border-slate-100 bg-white">
         <div className="mx-auto flex h-16 max-w-5xl items-center gap-3 px-6">
           <Link href={`/s/${store.slug}`} className="flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color }}>
+            <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-xl text-sm font-bold text-white" style={{ background: store.color, color: textOn(store.color) }}>
               {store.logoUrl ? <Image src={store.logoUrl} alt="" width={36} height={36} /> : initials(store.name)}
             </span>
             <span className="font-bold">{store.name}</span>

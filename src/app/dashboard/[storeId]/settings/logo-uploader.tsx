@@ -31,7 +31,7 @@ export function LogoUploader({ storeId, logoUrl, name, color }: { storeId: strin
   }
 
   return (
-    <section className="card mt-6 p-6">
+    <section className="card p-6">
       <h2 className="text-lg font-bold">Logo</h2>
       <p className="mt-1 text-sm text-slate-500">Image carrée conseillée · JPG, PNG ou WebP · 2 Mo max.</p>
       <div className="mt-5 flex flex-wrap items-center gap-4">

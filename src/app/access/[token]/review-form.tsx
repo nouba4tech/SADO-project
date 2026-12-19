@@ -5,6 +5,7 @@ import { Star } from "lucide-react";
 import { FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
 import { saveReview } from "./actions";
+import { textOn } from "@/lib/storefront";
 
 type Props = { token: string; productId: string; color: string; review?: { rating: number; comment: string | null } };
 
@@ -38,7 +39,7 @@ export function ReviewForm({ token, productId, color, review }: Props) {
         aria-label="Votre commentaire"
       />
       <div className="flex items-center gap-4">
-        <SubmitButton className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: color }}>
+        <SubmitButton className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60" style={{ background: color, color: textOn(color) }}>
           {review ? "Modifier mon avis" : "Publier mon avis"}
         </SubmitButton>
         {state.success && <p className="text-sm font-semibold text-emerald-600">{state.success}</p>}

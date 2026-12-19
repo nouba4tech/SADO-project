@@ -142,8 +142,10 @@ Textes légaux : `src/app/(legal)`. L'identité de l'entreprise se saisit dans `
 
 - `src/app/page.tsx` : page d'accueil
 - `src/app/(auth)` : inscription, connexion, déconnexion
-- `src/app/dashboard` : espace vendeur (liste des boutiques, création, tableau de bord par boutique)
-- `src/app/dashboard/[storeId]/products` : produits (liste, création, édition par onglets)
+- `src/app/dashboard` : « Vos boutiques », point d’entrée après la connexion
+- `src/app/dashboard/[storeId]/products` : produits (liste, assistant de création en 4 étapes, fiche à 4 onglets)
+- `src/app/dashboard/[storeId]/settings` : paramètres (généraux, boutique, adresse, pixels, retrait)
+- `src/app/api/pixel` : page isolée qui charge les pixels Meta, Google et TikTok des vendeurs, jamais sur les pages elles-mêmes
 - `src/app/s/[slug]` : vitrine publique d'une boutique ; `src/app/s/[slug]/[productSlug]` : page produit
 - `src/app/s/[slug]/[productSlug]/checkout`, `src/app/pay`, `src/app/access` : commande, paiement, accès acheteur
 - `src/app/admin` : administration SADO

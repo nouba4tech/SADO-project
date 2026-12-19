@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgePercent, ChevronRight, Download, Star, UserPlus, Users } from "lucide-react";
+import { BadgePercent, ChevronRight, Download, Settings, Star, UserPlus, Users } from "lucide-react";
 import { PageHeader } from "@/components/dashboard-ui";
 import { requireStore } from "@/lib/auth";
 
@@ -11,8 +11,9 @@ export default async function MorePage({ params }: PageProps<"/dashboard/[storeI
   const { isOwner } = await requireStore(storeId);
   const base = `/dashboard/${storeId}`;
   const links = [
+    ...(isOwner ? [{ href: `${base}/settings`, label: "Paramètres", text: "Logo, couleur, modèle, adresse, pixels et compte de retrait.", icon: Settings }] : []),
     { href: `${base}/more/customers`, label: "Clients", text: "Vos acheteurs, leurs contacts et leurs achats.", icon: Users },
-    { href: `${base}/more/promotions`, label: "Codes promo", text: "Des réductions à partager avec vos clients.", icon: BadgePercent },
+    { href: `${base}/more/promotions`, label: "Promotions", text: "Des codes de réduction à partager avec vos clients.", icon: BadgePercent },
     { href: `${base}/more/reviews`, label: "Avis", text: "Les avis laissés par vos acheteurs.", icon: Star },
     ...(isOwner ? [{ href: `${base}/more/team`, label: "Équipe", text: "Les personnes qui gèrent la boutique avec vous.", icon: UserPlus }] : []),
   ];

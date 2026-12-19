@@ -18,7 +18,7 @@ const payoutSchema = z.object({
 
 export async function savePayoutMethod(storeId: string, _: FormState, formData: FormData): Promise<FormState> {
   await requireStoreOwner(storeId);
-  const { user } = await requireFreshAuth(`/dashboard/${storeId}/transactions`);
+  const { user } = await requireFreshAuth(`/dashboard/${storeId}/settings?tab=retrait`);
   const parsed = payoutSchema.safeParse({ provider: formData.get("provider"), phone: String(formData.get("phone") ?? "") });
   if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error), values: formValues(formData) };
   const previous = await prisma.payoutMethod.findUnique({ where: { storeId } });

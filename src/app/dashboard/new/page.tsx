@@ -22,7 +22,7 @@ export default async function NewStorePage() {
         </p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Créez votre boutique</h1>
         <p className="mt-2 text-slate-500">
-          C&apos;est là que vos clients découvriront et achèteront vos produits. Tout reste modifiable plus tard.
+          Donnez-lui un nom, c&apos;est tout. Logo, couleur et contacts se règlent ensuite, quand vous voulez.
         </p>
         <div className="card mt-8 p-6 sm:p-8">
           <CreateStoreForm baseUrl={`${appUrl().replace(/^https?:\/\//, "")}/s/`} />

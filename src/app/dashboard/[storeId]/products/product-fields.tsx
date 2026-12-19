@@ -68,11 +68,13 @@ export function TypeField({ defaultValue = "DIGITAL", onChange }: { defaultValue
 }
 
 // Valeurs initiales en texte : soit le produit en base, soit la saisie renvoyée après une erreur.
-export type PricingDefaults = Partial<Record<"pricingType" | "price" | "comparePrice" | "minPrice", string>>;
+export type PricingDefaults = Partial<Record<"pricingType" | "price" | "salePrice" | "minPrice", string>>;
 
 export function pricingDefaults(p: { pricingType: string; price: number; comparePrice: number | null; minPrice: number | null }): PricingDefaults {
   const show = (n: number | null) => (n ? String(n) : "");
-  return { pricingType: p.pricingType, price: show(p.price), comparePrice: show(p.comparePrice), minPrice: show(p.minPrice) };
+  // En base, "price" est le prix payé : avec une réduction, le prix de vente affiché est "comparePrice".
+  const prices = p.comparePrice ? { price: show(p.comparePrice), salePrice: show(p.price) } : { price: show(p.price), salePrice: "" };
+  return { pricingType: p.pricingType, ...prices, minPrice: show(p.minPrice) };
 }
 
 const amountProps = { inputMode: "numeric" as const, autoComplete: "off", placeholder: "0" };
@@ -87,7 +89,7 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
         value={pricingType}
         onChange={setPricingType}
         options={[
-          { value: "FIXED", label: "Prix fixe", description: "Un prix unique.", icon: Tag },
+          { value: "FIXED", label: "Prix unique", description: "Le même pour tous.", icon: Tag },
           { value: "PAY_WHAT_YOU_WANT", label: "Prix libre", description: "Le client choisit son prix.", icon: HandCoins },
           { value: "FREE", label: "Gratuit", description: "Pour attirer des clients.", icon: Gift },
         ]}
@@ -95,13 +97,13 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
 
       {pricingType === "FIXED" && (
         <div className="grid gap-5 sm:grid-cols-2">
-          <Field label="Prix (FCFA)" name="price" required defaultValue={defaults?.price} error={errors.price} {...amountProps} />
+          <Field label="Prix de vente (FCFA)" name="price" required defaultValue={defaults?.price} error={errors.price} {...amountProps} />
           <Field
-            label="Ancien prix (FCFA)"
-            name="comparePrice"
-            defaultValue={defaults?.comparePrice}
-            error={errors.comparePrice}
-            hint="Facultatif : affiché barré pour montrer une promotion."
+            label="Prix avec réduction (FCFA)"
+            name="salePrice"
+            defaultValue={defaults?.salePrice}
+            error={errors.salePrice}
+            hint="Facultatif : c'est le prix payé, le prix de vente s'affiche barré."
             {...amountProps}
           />
         </div>

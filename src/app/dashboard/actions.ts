@@ -1,17 +1,22 @@
 "use server";
 
+import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireStoreOwner, requireUser } from "@/lib/auth";
 import { deleteBlobs, isLogoUrl } from "@/lib/blob";
+import { formValues } from "@/lib/forms";
 import { slugify } from "@/lib/format";
 import { prisma } from "@/lib/prisma";
+import { TEMPLATES } from "@/lib/storefront";
 
 export type StoreFormState = {
   error?: string;
   success?: string;
   fieldErrors?: Record<string, string>;
+  // Valeurs saisies, renvoyées en cas d'erreur (React vide le formulaire après l'envoi).
+  values?: Record<string, string>;
 };
 
 const RESERVED_SLUGS = new Set(["admin", "api", "dashboard", "login", "register", "sado", "support", "aide", "www"]);
@@ -38,50 +43,47 @@ const socialLink = z
   .transform((v) => (!v ? null : /^https?:\/\//i.test(v) ? v : `https://${v}`))
   .refine((v) => v === null || /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(v), "Collez le lien complet de votre page (https://...).");
 
-const createSchema = z.object({
-  name: z.string().trim().min(2, "Donnez un nom à votre boutique.").max(60),
-  slug: z
-    .string()
-    .trim()
-    .transform((v) => slugify(v))
-    .pipe(z.string().min(3, "3 caractères minimum (lettres, chiffres, tirets).")),
-  description: optionalText(500),
-  whatsapp: optionalText(30),
-});
+const storeName = z.string().trim().min(2, "Donnez un nom à votre boutique.").max(60);
+const storeSlug = z
+  .string()
+  .trim()
+  .transform((v) => slugify(v))
+  .pipe(z.string().min(3, "3 caractères minimum (lettres, chiffres, tirets)."));
+
+const createSchema = z.object({ name: storeName, slug: storeSlug });
+
+// Une adresse abandonnée par une autre boutique reste réservée : ses anciens liens y mènent.
+async function slugProblem(slug: string, storeId?: string) {
+  if (RESERVED_SLUGS.has(slug)) return "Cette adresse est réservée, choisissez-en une autre.";
+  const taken = await prisma.store.count({
+    where: { OR: [{ slug }, { oldSlugs: { has: slug } }], ...(storeId ? { NOT: { id: storeId } } : {}) },
+  });
+  return taken ? "Cette adresse est déjà prise, choisissez-en une autre." : null;
+}
 
 export async function createStore(_: StoreFormState, formData: FormData): Promise<StoreFormState> {
   const user = await requireUser();
   const parsed = createSchema.safeParse({
     name: formData.get("name") ?? "",
     slug: formData.get("slug") || formData.get("name") || "",
-    description: formData.get("description") ?? "",
-    whatsapp: formData.get("whatsapp") ?? "",
   });
   if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error) };
 
   const { slug } = parsed.data;
-  if (RESERVED_SLUGS.has(slug)) return { fieldErrors: { slug: "Cette adresse est réservée, choisissez-en une autre." } };
-  if (await prisma.store.findUnique({ where: { slug } })) {
-    return { fieldErrors: { slug: "Cette adresse est déjà prise, choisissez-en une autre." } };
-  }
+  const problem = await slugProblem(slug);
+  if (problem) return { fieldErrors: { slug: problem } };
 
   const store = await prisma.store.create({
-    data: {
-      name: parsed.data.name,
-      slug,
-      description: parsed.data.description,
-      whatsapp: parsed.data.whatsapp,
-      contactEmail: user.email,
-      ownerId: user.id,
-    },
+    data: { name: parsed.data.name, slug, contactEmail: user.email, ownerId: user.id },
   });
   redirect(`/dashboard/${store.id}`);
 }
 
-const settingsSchema = z.object({
-  name: z.string().trim().min(2, "Donnez un nom à votre boutique.").max(60),
+// ---------- Paramètres (un formulaire par onglet) ----------
+
+const generalSchema = z.object({
+  name: storeName,
   description: optionalText(500),
-  color: z.string().regex(HEX_COLOR, "Couleur invalide."),
   contactEmail: z
     .string()
     .trim()
@@ -97,17 +99,19 @@ const settingsSchema = z.object({
   recoveryEmails: z.boolean(),
 });
 
-export async function updateStoreSettings(
-  storeId: string,
-  _: StoreFormState,
-  formData: FormData,
-): Promise<StoreFormState> {
-  await requireStoreOwner(storeId);
+async function saveStore(storeId: string, slug: string, data: Prisma.StoreUpdateInput, success = "Modifications enregistrées."): Promise<StoreFormState> {
+  await prisma.store.update({ where: { id: storeId }, data });
+  revalidatePath(`/dashboard/${storeId}`, "layout");
+  revalidatePath(`/s/${slug}`, "layout");
+  return { success };
+}
+
+export async function updateStoreGeneral(storeId: string, _: StoreFormState, formData: FormData): Promise<StoreFormState> {
+  const { store } = await requireStoreOwner(storeId);
   const text = (key: string) => String(formData.get(key) ?? "");
-  const parsed = settingsSchema.safeParse({
+  const parsed = generalSchema.safeParse({
     name: text("name"),
     description: text("description"),
-    color: text("color"),
     contactEmail: text("contactEmail"),
     contactPhone: text("contactPhone"),
     whatsapp: text("whatsapp"),
@@ -118,11 +122,59 @@ export async function updateStoreSettings(
     showReviews: formData.get("showReviews") === "on",
     recoveryEmails: formData.get("recoveryEmails") === "on",
   });
-  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error) };
+  if (!parsed.success) return { fieldErrors: issuesToFields(parsed.error), values: formValues(formData) };
+  return saveStore(storeId, store.slug, parsed.data);
+}
 
-  await prisma.store.update({ where: { id: storeId }, data: parsed.data });
-  revalidatePath(`/dashboard/${storeId}`, "layout");
-  return { success: "Modifications enregistrées." };
+const lookSchema = z.object({
+  color: z.string().regex(HEX_COLOR, "Couleur invalide."),
+  template: z.enum(TEMPLATES.map((t) => t.id), "Choisissez un modèle."),
+});
+
+export async function updateStoreLook(storeId: string, _: StoreFormState, formData: FormData): Promise<StoreFormState> {
+  const { store } = await requireStoreOwner(storeId);
+  const parsed = lookSchema.safeParse({ color: formData.get("color"), template: formData.get("template") });
+  if (!parsed.success) return { error: parsed.error.issues[0]!.message };
+  return saveStore(storeId, store.slug, parsed.data);
+}
+
+export async function updateStoreAddress(storeId: string, _: StoreFormState, formData: FormData): Promise<StoreFormState> {
+  const { store } = await requireStoreOwner(storeId);
+  const values = formValues(formData);
+  const parsed = storeSlug.safeParse(values.slug ?? "");
+  if (!parsed.success) return { values, fieldErrors: { slug: parsed.error.issues[0]!.message } };
+  const slug = parsed.data;
+  if (slug === store.slug) return { success: "C'est déjà votre adresse." };
+  const problem = await slugProblem(slug, storeId);
+  if (problem) return { values, fieldErrors: { slug: problem } };
+  const oldSlugs = [store.slug, ...store.oldSlugs.filter((s) => s !== slug && s !== store.slug)];
+  if (oldSlugs.length > 5) return { values, error: "Vous avez déjà changé d'adresse 5 fois : contactez l'équipe SADO." };
+  return saveStore(storeId, store.slug, { slug, oldSlugs }, "Nouvelle adresse enregistrée. Vos anciens liens fonctionnent toujours.");
+}
+
+const pixelId = (pattern: RegExp, message: string) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase() || null)
+    .refine((v) => v === null || pattern.test(v), message);
+
+const pixelsSchema = z.object({
+  facebookPixel: pixelId(/^\d{10,20}$/, "Un identifiant Meta contient uniquement des chiffres (15 ou 16)."),
+  googleAnalytics: pixelId(/^G-[A-Z0-9]{4,20}$/, "Un identifiant Google Analytics commence par « G- »."),
+  tiktokPixel: pixelId(/^[A-Z0-9]{15,30}$/, "Un identifiant TikTok contient environ 20 lettres et chiffres."),
+});
+
+export async function updateStorePixels(storeId: string, _: StoreFormState, formData: FormData): Promise<StoreFormState> {
+  const { store } = await requireStoreOwner(storeId);
+  const values = formValues(formData);
+  const parsed = pixelsSchema.safeParse({
+    facebookPixel: values.facebookPixel ?? "",
+    googleAnalytics: values.googleAnalytics ?? "",
+    tiktokPixel: values.tiktokPixel ?? "",
+  });
+  if (!parsed.success) return { values, fieldErrors: issuesToFields(parsed.error) };
+  return saveStore(storeId, store.slug, parsed.data);
 }
 
 export async function setStoreLogo(storeId: string, url: string | null): Promise<{ error?: string }> {

@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Download, FlaskConical, Wallet } from "lucide-react";
 import { Badge, EmptyState, PAGE_SIZE, PageHeader, Pagination, TestBadge, pageNumber } from "@/components/dashboard-ui";
 import { requireStoreOwner } from "@/lib/auth";
 import { MIN_WITHDRAWAL, getBalance } from "@/lib/balance";
 import { formatDate, formatDateTime, formatFCFA } from "@/lib/format";
 import { SALE_HOLD_DAYS } from "@/lib/orders";
-import { paymentsAreLive } from "@/lib/payments";
+import { paymentsAreLive, payoutLabel } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { after } from "next/server";
 import { retryWithdrawals } from "@/lib/withdrawals";
-import { PayoutForm, WithdrawForm } from "./forms";
+import { WithdrawForm } from "./forms";
 
 export const metadata: Metadata = { title: "Transactions" };
 
@@ -75,7 +76,17 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
         </section>
         <section className="card p-6">
           <h2 className="mb-4 text-lg font-bold">Compte de retrait</h2>
-          <PayoutForm storeId={storeId} provider={payout?.provider} phone={payout?.phone} />
+          {payout ? (
+            <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm">
+              <span className="block font-bold">{payoutLabel(payout.provider)}</span>
+              <span className="text-slate-600">{payout.phone}</span>
+            </p>
+          ) : (
+            <p className="text-sm text-slate-500">Aucun numéro enregistré pour le moment.</p>
+          )}
+          <Link href={`/dashboard/${storeId}/settings?tab=retrait`} className={`${payout ? "btn-outline" : "btn-primary"} mt-4`}>
+            {payout ? "Modifier" : "Ajouter mon numéro"}
+          </Link>
         </section>
       </div>
 

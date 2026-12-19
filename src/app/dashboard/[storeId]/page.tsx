@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Boxes, CheckCircle2, Circle, ShoppingBag, Users, Wallet } from "lucide-react";
+import { ArrowRight, Boxes, CheckCircle2, Circle, Plus, ShoppingBag, Users, Wallet } from "lucide-react";
+import { ShareButton } from "@/components/share";
+import { appUrl } from "@/lib/app-url";
 import { requireStore } from "@/lib/auth";
 import { formatDate, formatFCFA, formatNumber } from "@/lib/format";
 import { countedSales } from "@/lib/payments";
@@ -64,18 +66,27 @@ export default async function OverviewPage({ params }: PageProps<"/dashboard/[st
   const base = `/dashboard/${storeId}`;
   const steps = [
     { done: true, label: "Créer votre boutique", href: isOwner ? `${base}/settings` : base },
+    ...(isOwner ? [{ done: Boolean(store.logoUrl || store.description), label: "Ajouter un logo ou une description", href: `${base}/settings` }] : []),
     { done: products > 0, label: "Ajouter votre premier produit", href: `${base}/products/new` },
     { done: published > 0, label: "Publier un produit", href: `${base}/products` },
-    ...(isOwner ? [{ done: Boolean(payout), label: "Configurer votre moyen de retrait", href: `${base}/transactions` }] : []),
+    ...(isOwner ? [{ done: Boolean(payout), label: "Configurer votre moyen de retrait", href: `${base}/settings?tab=retrait` }] : []),
     { done: completed._count > 0, label: "Réaliser votre première vente", href: `/s/${store.slug}` },
   ];
   const stepsDone = steps.filter((s) => s.done).length;
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Bonjour {user.name.split(" ")[0]} 👋</h1>
-        <p className="mt-1 text-slate-500">Voici l&apos;activité de {store.name}.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Bonjour {user.name.split(" ")[0]} 👋</h1>
+          <p className="mt-1 text-slate-500">Voici l&apos;activité de {store.name}.</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <ShareButton url={`${appUrl()}/s/${store.slug}`} title={store.name} text={`Découvrez ${store.name}`} label="Partager ma boutique" />
+          <Link href={`${base}/products/new`} className="btn-primary">
+            <Plus size={18} /> Nouveau produit
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">

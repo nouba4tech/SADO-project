@@ -2,16 +2,19 @@
 
 import { useActionState, useState } from "react";
 import { ExternalLink, MessageSquareText } from "lucide-react";
-import { Field, FormError, SubmitButton } from "@/components/form";
+import { Field, FormError } from "@/components/form";
 import { updateAfterSale, type ProductFormState } from "../actions";
+import { FormFooter } from "./pricing-form";
 
 type Props = {
   storeId: string;
   product: { id: string; type: "DIGITAL" | "SERVICE"; afterSaleAction: "MESSAGE" | "REDIRECT"; afterSaleMessage: string | null; afterSaleUrl: string | null };
+  // Présent dans l'assistant (étape précédente).
+  back?: string;
 };
 
-export function AfterSaleForm({ storeId, product }: Props) {
-  const [state, action] = useActionState<ProductFormState, FormData>(updateAfterSale.bind(null, storeId, product.id), {});
+export function AfterSaleForm({ storeId, product, back }: Props) {
+  const [state, action] = useActionState<ProductFormState, FormData>(updateAfterSale.bind(null, storeId, product.id, Boolean(back)), {});
   const v = state.values;
   const [mode, setMode] = useState<"MESSAGE" | "REDIRECT">((v?.afterSaleAction as "MESSAGE" | "REDIRECT") ?? product.afterSaleAction);
   const errors = state.fieldErrors ?? {};
@@ -90,10 +93,7 @@ export function AfterSaleForm({ storeId, product }: Props) {
         />
       )}
 
-      <div className="flex items-center justify-end gap-4">
-        {state.success && <p className="text-sm font-semibold text-emerald-600">{state.success}</p>}
-        <SubmitButton className="btn-primary">Enregistrer</SubmitButton>
-      </div>
+      <FormFooter success={state.success} back={back} />
     </form>
   );
 }

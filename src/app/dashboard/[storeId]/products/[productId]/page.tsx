@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Circle, PartyPopper } from "lucide-react";
+import { ArrowLeft, ArrowRight, PartyPopper } from "lucide-react";
 import { StatusBadge, priceLabel } from "@/components/product-ui";
+import { SharePanel } from "@/components/share";
+import { appUrl } from "@/lib/app-url";
 import { requireStore } from "@/lib/auth";
+import { commissionNote } from "@/lib/commission";
 import { prisma } from "@/lib/prisma";
 import { AfterSaleForm } from "./after-sale-form";
 import { CoverUploader } from "./cover-uploader";
+import { DescriptionForm, DetailsForm, UpsellForm } from "./detail-forms";
 import { FilesManager } from "./files-manager";
-import { commissionNote } from "@/lib/commission";
-import { GeneralForm } from "./general-form";
+import { PricingForm } from "./pricing-form";
 import { ProductActions } from "./product-actions";
 
 export const metadata: Metadata = { title: "Modifier le produit" };
 
 const TABS = [
-  { key: "general", label: "Informations & prix" },
-  { key: "media", label: "Image" },
-  { key: "files", label: "Fichiers" },
-  { key: "after-sale", label: "Après la vente" },
+  { key: "detail", label: "Détail produit" },
+  { key: "prix", label: "Prix" },
+  { key: "fichier", label: "Fichier" },
+  { key: "description", label: "Description" },
 ] as const;
 
 export default async function EditProductPage({ params, searchParams }: PageProps<"/dashboard/[storeId]/products/[productId]">) {
@@ -32,19 +35,12 @@ export default async function EditProductPage({ params, searchParams }: PageProp
   });
   if (!product) notFound();
 
-  const tabs = TABS.filter((t) => t.key !== "files" || product.type === "DIGITAL");
-  const tab = tabs.some((t) => t.key === sp.tab) ? (sp.tab as string) : "general";
+  const tabs = TABS.filter((t) => t.key !== "fichier" || product.type === "DIGITAL");
+  const tab = tabs.some((t) => t.key === sp.tab) ? (sp.tab as string) : "detail";
   const base = `/dashboard/${storeId}/products/${productId}`;
   const published = product.status === "PUBLISHED";
-
-  // Ce qu'il reste à faire avant de publier.
-  const checklist = [
-    { done: product.description.trim().length >= 30, label: "Une description", tab: "general" },
-    { done: Boolean(product.coverUrl), label: "Une image de couverture", tab: "media" },
-    ...(product.type === "DIGITAL"
-      ? [{ done: product.files.length > 0 || product.afterSaleAction === "REDIRECT", label: "Un fichier à livrer (ou un lien d'accès)", tab: "files" }]
-      : []),
-  ];
+  const link = `${appUrl()}/s/${store.slug}/${product.slug}`;
+  const others = tab === "detail" ? await prisma.product.findMany({ where: { storeId, NOT: { id: productId } }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [];
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -62,29 +58,27 @@ export default async function EditProductPage({ params, searchParams }: PageProp
             {product.type === "DIGITAL" ? "Produit digital" : "Service"} · {priceLabel(product)}
           </p>
         </div>
-        <ProductActions storeId={storeId} productId={productId} published={published} previewHref={`/s/${store.slug}/${product.slug}`} />
+        <ProductActions storeId={storeId} productId={productId} published={published} previewHref={`/s/${store.slug}/${product.slug}`} name={product.name} link={link} />
       </div>
 
-      {sp.created === "1" && (
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <PartyPopper size={18} className="mt-0.5 shrink-0" />
-          <p>
-            <strong>Produit créé en brouillon.</strong> Ajoutez une image, une description
-            {product.type === "DIGITAL" ? " et le fichier à livrer" : ""}, puis cliquez sur « Publier ».
-          </p>
-        </div>
+      {published && sp.published === "1" && (
+        <section className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-emerald-800">
+            <PartyPopper size={20} /> Votre produit est en vente !
+          </h2>
+          <p className="mb-4 mt-1 text-sm text-emerald-800">Voici son lien de vente. Partagez-le : vos clients paient et reçoivent leur achat sans que vous ayez rien à faire.</p>
+          <SharePanel url={link} text={product.name} />
+        </section>
       )}
 
       {!published && (
-        <div className="card mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 text-sm">
-          <span className="font-bold">Avant de publier :</span>
-          {checklist.map((item) => (
-            <Link key={item.label} href={`${base}?tab=${item.tab}`} className="inline-flex items-center gap-1.5 hover:underline">
-              {item.done ? <CheckCircle2 size={16} className="text-emerald-600" /> : <Circle size={16} className="text-slate-300" />}
-              <span className={item.done ? "text-slate-500" : "font-semibold"}>{item.label}</span>
-            </Link>
-          ))}
-        </div>
+        <Link href={`${base}/assistant?step=4`} className="card mt-6 flex items-center gap-4 px-5 py-4 text-sm hover:border-brand-200">
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">Ce produit est en brouillon</span>
+            <span className="text-slate-500">Vos clients ne le voient pas encore. Vérifiez ce qu&apos;il manque et publiez-le.</span>
+          </span>
+          <ArrowRight size={18} className="shrink-0 text-brand" />
+        </Link>
       )}
 
       <nav className="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">
@@ -97,23 +91,26 @@ export default async function EditProductPage({ params, searchParams }: PageProp
             }`}
           >
             {t.label}
-            {t.key === "files" && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-500">{product.files.length}</span>}
+            {t.key === "fichier" && <span className="ml-1.5 rounded-full bg-slate-100 px-1.5 text-xs text-slate-500">{product.files.length}</span>}
           </Link>
         ))}
       </nav>
 
-      <div className="mt-6">
-        {tab === "general" && <GeneralForm storeId={storeId} storeSlug={store.slug} product={product} note={await commissionNote()} />}
-
-        {tab === "media" && (
-          <section className="card p-6">
-            <h2 className="text-lg font-bold">Image de couverture</h2>
-            <p className="mb-5 mt-1 text-sm text-slate-500">Elle apparaît sur votre boutique, la page produit et les partages sur les réseaux sociaux.</p>
-            <CoverUploader storeId={storeId} productId={productId} coverUrl={product.coverUrl} />
-          </section>
+      <div className="mt-6 space-y-6">
+        {tab === "detail" && (
+          <>
+            <DetailsForm storeId={storeId} product={product} baseUrl={`/s/${store.slug}/`} />
+            <section className="card p-6">
+              <h2 className="text-lg font-bold">Image de couverture</h2>
+              <p className="mb-5 mt-1 text-sm text-slate-500">Elle apparaît sur votre boutique, la page produit et les partages sur les réseaux sociaux.</p>
+              <CoverUploader storeId={storeId} productId={productId} coverUrl={product.coverUrl} />
+            </section>
+            <AfterSaleForm storeId={storeId} product={product} />
+            <UpsellForm storeId={storeId} productId={productId} upsellId={product.upsellId} products={others} />
+          </>
         )}
-
-        {tab === "files" && product.type === "DIGITAL" && (
+        {tab === "prix" && <PricingForm storeId={storeId} productId={productId} pricing={product} note={await commissionNote()} />}
+        {tab === "fichier" && (
           <section className="card p-6">
             <h2 className="text-lg font-bold">Fichiers à livrer</h2>
             <p className="mb-5 mt-1 text-sm text-slate-500">
@@ -122,8 +119,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
             <FilesManager storeId={storeId} productId={productId} files={product.files} />
           </section>
         )}
-
-        {tab === "after-sale" && <AfterSaleForm storeId={storeId} product={product} />}
+        {tab === "description" && <DescriptionForm storeId={storeId} productId={productId} description={product.description} />}
       </div>
     </div>
   );

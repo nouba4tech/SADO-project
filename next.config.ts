@@ -8,12 +8,13 @@ const nextConfig: NextConfig = {
   // La politique de contenu (CSP), qui change à chaque requête, est dans src/proxy.ts.
   async headers() {
     return [
+      // Seule la page de suivi publicitaire s'affiche dans un cadre, et uniquement chez SADO.
+      { source: "/((?!api/pixel/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       {
         source: "/(.*)",
         headers: [
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },

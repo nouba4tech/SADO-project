@@ -180,6 +180,14 @@ model Store {
   linkedin        String?
   showReviews     Boolean   @default(true)
   recoveryEmails  Boolean   @default(true)
+  // Présentation de la vitrine (src/lib/storefront.ts).
+  template        String    @default("classique")
+  // Anciennes adresses : les liens déjà partagés continuent de fonctionner.
+  oldSlugs        String[]  @default([])
+  // Suivi publicitaire du vendeur (src/app/api/pixel).
+  facebookPixel   String?
+  googleAnalytics String?
+  tiktokPixel     String?
   // Boutique fermée par l'équipe SADO : plus de vitrine, de vente ni de retrait.
   suspendedAt     DateTime?
   suspendedReason String?
@@ -234,6 +242,10 @@ model Product {
   afterSaleMessage String?
   afterSaleUrl     String?
   ctaLabel         String          @default("Acheter")
+  // Offre complémentaire proposée juste après l'achat.
+  upsellId         String?
+  upsell           Product?        @relation("Upsell", fields: [upsellId], references: [id], onDelete: SetNull)
+  upsellOf         Product[]       @relation("Upsell")
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 

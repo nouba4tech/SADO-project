@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { deletePromotion, togglePromotion } from "./actions";
 import { PromotionForm } from "./promotion-form";
 
-export const metadata: Metadata = { title: "Codes promo" };
+export const metadata: Metadata = { title: "Promotions" };
 
 export default async function PromotionsPage({ params }: PageProps<"/dashboard/[storeId]/more/promotions">) {
   const { storeId } = await params;
@@ -22,7 +22,7 @@ export default async function PromotionsPage({ params }: PageProps<"/dashboard/[
   return (
     <div>
       <PageHeader
-        title="Codes promo"
+        title="Promotions"
         description="Le client saisit le code au moment de payer. Ajoutez ?promo=VOTRECODE au lien d'un produit pour le préremplir."
         back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}
       />
