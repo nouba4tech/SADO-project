@@ -36,7 +36,7 @@ const features = [
 ];
 
 const faqs = (commission: string) => [
-  { q: "Combien coûte SADO ?", a: `La boutique est gratuite. SADO prélève ${commission} sur chaque vente, sans abonnement.` },
+  { q: "Combien coûte SaDo ?", a: `La boutique est gratuite. SaDo prélève ${commission} sur chaque vente, sans abonnement.` },
   { q: "Mes clients doivent-ils créer un compte ?", a: "Non. Ils paient et reçoivent leur produit." },
   { q: "Que puis-je vendre ?", a: "Tout produit numérique légal, et vos services." },
 ];
@@ -191,7 +191,7 @@ export default async function Home() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 pb-24 pt-8 text-sm text-slate-500 sm:flex-row">
           <Logo />
           <LegalLinks />
-          <p>© {new Date().getFullYear()} SADO · Fait avec fierté au Tchad 🇹🇩</p>
+          <p>© {new Date().getFullYear()} SaDo · Fait avec fierté au Tchad 🇹🇩</p>
         </div>
       </footer>
       <HelpBubble />

@@ -20,7 +20,7 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
   const values = { email: raw };
   const email = z.string().trim().toLowerCase().email().max(160).safeParse(raw);
   if (!email.success) return { values, fieldErrors: { email: "Adresse e-mail invalide." } };
-  if (!emailConfigured()) return { values, error: "L'envoi d'e-mails n'est pas encore activé sur SADO. Contactez l'équipe SADO." };
+  if (!emailConfigured()) return { values, error: "L'envoi d'e-mails n'est pas encore activé sur SaDo. Contactez l'équipe SaDo." };
   const { ip } = await clientInfo();
   if (!(await allow("reset-ip", ip, 20, 60 * 60))) return { values, error: TOO_MANY };
 
@@ -31,7 +31,7 @@ export async function requestPasswordReset(_: FormState, formData: FormData): Pr
     if (!user) return;
     await sendEmail({
       to: email.data,
-      subject: "Réinitialiser votre mot de passe SADO",
+      subject: "Réinitialiser votre mot de passe SaDo",
       heading: "Nouveau mot de passe",
       lines: [`Bonjour ${user.name},`, "Choisissez un nouveau mot de passe avec le bouton ci-dessous. Le lien est valable 1 heure.", "Vous n'avez rien demandé ? Ignorez cet e-mail."],
       action: { label: "Choisir un mot de passe", url: `${appUrl()}/reset-password?token=${encodeURIComponent(createResetToken(user))}` },

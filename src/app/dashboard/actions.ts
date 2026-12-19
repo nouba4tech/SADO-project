@@ -148,7 +148,7 @@ export async function updateStoreAddress(storeId: string, _: StoreFormState, for
   const problem = await slugProblem(slug, storeId);
   if (problem) return { values, fieldErrors: { slug: problem } };
   const oldSlugs = [store.slug, ...store.oldSlugs.filter((s) => s !== slug && s !== store.slug)];
-  if (oldSlugs.length > 5) return { values, error: "Vous avez déjà changé d'adresse 5 fois : contactez l'équipe SADO." };
+  if (oldSlugs.length > 5) return { values, error: "Vous avez déjà changé d'adresse 5 fois : contactez l'équipe SaDo." };
   return saveStore(storeId, store.slug, { slug, oldSlugs }, "Nouvelle adresse enregistrée. Vos anciens liens fonctionnent toujours.");
 }
 

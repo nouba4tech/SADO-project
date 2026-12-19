@@ -28,7 +28,7 @@ async function sendBySmtp(message: { to: string; subject: string; html: string; 
     socketTimeout: 15_000,
   });
   try {
-    await transport.sendMail({ from: process.env.EMAIL_FROM || `SADO <${process.env.SMTP_USER}>`, ...message });
+    await transport.sendMail({ from: process.env.EMAIL_FROM || `SaDo <${process.env.SMTP_USER}>`, ...message });
   } finally {
     transport.close();
   }
@@ -57,7 +57,7 @@ function render({ heading, lines, action, color = "#036BF0" }: Email) {
   return `<!doctype html><html lang="fr"><body style="margin:0;background:#f6f8fc;font-family:Arial,Helvetica,sans-serif;padding:24px">
 <div style="max-width:520px;margin:0 auto;background:#fff;border-radius:16px;padding:28px">
 <h1 style="margin:0 0 18px;font-size:22px;color:#0f172a">${escapeHtml(heading)}</h1>${paragraphs}${button}
-</div><p style="text-align:center;font-size:12px;color:#94a3b8">Envoyé par SADO</p></body></html>`;
+</div><p style="text-align:center;font-size:12px;color:#94a3b8">Envoyé par SaDo</p></body></html>`;
 }
 
 // Renvoie false en cas d'échec : un e-mail ne doit jamais bloquer une vente.

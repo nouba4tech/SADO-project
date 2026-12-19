@@ -57,9 +57,9 @@ export default async function AdminPage() {
           ["Boutiques", formatNumber(stores)],
           ["Ventes", formatNumber(sales._count)],
           ["Volume des ventes", formatFCFA(sales._sum.total ?? 0)],
-          ["Commissions SADO", formatFCFA(sales._sum.fees ?? 0)],
+          ["Commissions SaDo", formatFCFA(sales._sum.fees ?? 0)],
           ["Frais du prestataire", formatFCFA(gatewayFees)],
-          ["Marge nette SADO", formatFCFA((sales._sum.fees ?? 0) - gatewayFees)],
+          ["Marge nette SaDo", formatFCFA((sales._sum.fees ?? 0) - gatewayFees)],
           [`Retraits en cours (${pending._count})`, formatFCFA(pending._sum.amount ?? 0)],
         ].map(([label, value]) => (
           <div key={label} className="card p-5">

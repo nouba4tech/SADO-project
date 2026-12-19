@@ -98,7 +98,7 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
               <div className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4 text-sm text-slate-600">
                 <Clock size={18} className="mt-0.5 shrink-0" />
                 <p>
-                  Le paiement en ligne ouvre très bientôt sur SADO. Votre commande <strong>{order.reference}</strong> est enregistrée :{" "}
+                  Le paiement en ligne ouvre très bientôt sur SaDo. Votre commande <strong>{order.reference}</strong> est enregistrée :{" "}
                   {order.store.whatsapp ? "contactez le vendeur sur WhatsApp pour la finaliser." : "le vendeur pourra vous recontacter."}
                 </p>
               </div>

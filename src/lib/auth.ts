@@ -12,7 +12,7 @@ export async function getCurrentUser() {
   return (await getSession())?.user ?? null;
 }
 
-// Adresse jamais confirmée : exigé seulement si SADO peut envoyer des e-mails.
+// Adresse jamais confirmée : exigé seulement si SaDo peut envoyer des e-mails.
 export function needsEmailCheck(user: { emailVerifiedAt: Date | null }) {
   return !user.emailVerifiedAt && emailConfigured();
 }
@@ -61,7 +61,7 @@ export async function requireStoreOwner(storeId: string) {
   return access;
 }
 
-// Équipe SADO (rôle ADMIN, attribué avec "npm run make-admin"). La double
+// Équipe SaDo (rôle ADMIN, attribué avec "npm run make-admin"). La double
 // authentification est obligatoire pour ces comptes.
 export async function requireAdmin() {
   const user = await requireUser();

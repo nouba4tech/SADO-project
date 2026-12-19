@@ -15,7 +15,7 @@ export async function checkPassword(password: string, hash: string | undefined) 
 }
 
 // Mots de passe déjà divulgués lors de fuites. Seuls les 5 premiers caractères de
-// l'empreinte partent vers le service : le mot de passe ne quitte jamais SADO.
+// l'empreinte partent vers le service : le mot de passe ne quitte jamais SaDo.
 async function isLeaked(password: string) {
   const digest = createHash("sha1").update(password).digest("hex").toUpperCase();
   try {

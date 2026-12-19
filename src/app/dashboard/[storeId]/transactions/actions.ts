@@ -33,7 +33,7 @@ export async function savePayoutMethod(storeId: string, _: FormState, formData: 
 export async function requestWithdrawal(storeId: string, _: FormState, formData: FormData): Promise<FormState> {
   const { store } = await requireStoreOwner(storeId);
   await requireFreshAuth(`/dashboard/${storeId}/transactions`);
-  if (store.suspendedAt) return { error: "Boutique suspendue : les retraits sont bloqués. Contactez l'équipe SADO." };
+  if (store.suspendedAt) return { error: "Boutique suspendue : les retraits sont bloqués. Contactez l'équipe SaDo." };
   const values = formValues(formData);
   const amount = parseAmount(values.amount);
   if (!(amount >= MIN_WITHDRAWAL)) return { values, fieldErrors: { amount: `Le retrait minimum est de ${formatFCFA(MIN_WITHDRAWAL)}.` } };

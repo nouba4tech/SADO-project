@@ -17,7 +17,7 @@ export async function addMember(storeId: string, _: FormState, formData: FormDat
   // Empêche de tester des adresses à la chaîne pour savoir qui a un compte.
   if (!(await allow("team", user.id, 20, 60 * 60))) return fail(TOO_MANY);
   const member = await prisma.user.findUnique({ where: { email: email.data }, select: { id: true, name: true } });
-  if (!member) return fail("Aucun compte SADO avec cette adresse. Demandez à la personne de s'inscrire d'abord.");
+  if (!member) return fail("Aucun compte SaDo avec cette adresse. Demandez à la personne de s'inscrire d'abord.");
   if (member.id === user.id) return fail("Vous êtes déjà propriétaire de cette boutique.");
   if ((await prisma.storeMember.count({ where: { storeId } })) >= 10) return fail("10 membres maximum par boutique.");
 

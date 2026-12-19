@@ -4,7 +4,7 @@ import { GatewayError, createPayout, findPayout, getPayout, getPlatformBalance, 
 import { paymentMode } from "./payments";
 import { prisma } from "./prisma";
 
-// Versement automatique de la commission SADO vers le compte marchand, une fois par semaine.
+// Versement automatique de la commission SaDo vers le compte marchand, une fois par semaine.
 // Le numéro est secret : lu dans MERCHANT_PHONE, jamais affiché, ni enregistré, ni journalisé.
 // On ne verse que le gain réel, frais du prestataire déduits : l'argent des vendeurs n'y entre jamais.
 
@@ -43,7 +43,7 @@ export async function merchantGain() {
   ]);
   const sum = (n: number | null) => n ?? 0;
   const pendingOut = await prisma.withdrawal.aggregate({ where: { ...real, status: "PENDING" }, _sum: { amount: true } });
-  // Ce qui reste dû aux vendeurs, et les frais que SADO paiera pour le leur envoyer.
+  // Ce qui reste dû aux vendeurs, et les frais que SaDo paiera pour le leur envoyer.
   const owed = Math.max(0, sum(ledger._sum.amount));
   const gain =
     sum(commission._sum.fees) -
@@ -94,7 +94,7 @@ async function processMerchantPayout(id: string) {
     const existing = payout.externalId ? await getPayout(payout.externalId) : await findPayout(id);
     if (existing) return await apply(id, payout.amount, existing);
     if (!account) return;
-    await apply(id, payout.amount, await createPayout({ reference: id, amount: payout.amount, provider: account.provider, phone: account.phone, name: "SADO", country: "CM", description: "Commission SADO" }));
+    await apply(id, payout.amount, await createPayout({ reference: id, amount: payout.amount, provider: account.provider, phone: account.phone, name: "SaDo", country: "CM", description: "Commission SaDo" }));
   } catch (error) {
     const gateway = error instanceof GatewayError ? error : null;
     // Seulement le code d'erreur : le message du prestataire pourrait citer le numéro.

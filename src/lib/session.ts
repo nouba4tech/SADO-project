@@ -61,7 +61,7 @@ export async function revokeSessions(userId: string, keepId?: string) {
 
 // Code exigé à chaque connexion, en plus du mot de passe : celui de l'application si
 // le compte en utilise une, sinon un code envoyé par e-mail. null uniquement tant que
-// SADO ne peut pas envoyer d'e-mails (sinon plus personne ne pourrait entrer).
+// SaDo ne peut pas envoyer d'e-mails (sinon plus personne ne pourrait entrer).
 export function loginCodeMethod(user: { twoFactor: "APP" | "EMAIL" | null }) {
   return user.twoFactor ?? (emailConfigured() ? "EMAIL" : null);
 }

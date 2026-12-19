@@ -5,10 +5,10 @@ import type { LegalInfo } from "@/lib/legal-fields";
 
 export type LegalSection = { title: string; body: ReactNode[] };
 
-export const companyName = (info: LegalInfo) => info.company || "SADO";
+export const companyName = (info: LegalInfo) => info.company || "SaDo";
 
 export function Contact({ info }: { info: LegalInfo }) {
-  if (!info.email && !info.phone) return <>en écrivant à l&apos;équipe SADO</>;
+  if (!info.email && !info.phone) return <>en écrivant à l&apos;équipe SaDo</>;
   return (
     <>
       {info.email && <>par e-mail à <a href={`mailto:${info.email}`} className="font-semibold text-brand underline">{info.email}</a></>}

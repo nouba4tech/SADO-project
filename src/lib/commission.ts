@@ -1,7 +1,7 @@
 import { formatFCFA } from "./format";
 import { prisma } from "./prisma";
 
-// Commission SADO : un pourcentage retiré de chaque vente, avant le versement au vendeur.
+// Commission SaDo : un pourcentage retiré de chaque vente, avant le versement au vendeur.
 // Le client paie le prix affiché ; le vendeur reçoit ce prix moins la commission.
 // Le taux se change sans toucher au code via PlatformSetting (clé ci-dessous).
 
@@ -14,7 +14,7 @@ export async function getCommissionPercent(): Promise<number> {
   return Number.isFinite(value) && value >= 0 && value < 100 ? value : DEFAULT_COMMISSION_PERCENT;
 }
 
-// Répartit un montant payé (en FCFA entiers) entre SADO et le vendeur.
+// Répartit un montant payé (en FCFA entiers) entre SaDo et le vendeur.
 // La commission est arrondie à l'unité la plus proche.
 export function splitSale(total: number, commissionPercent: number) {
   const fees = Math.round((total * commissionPercent) / 100);

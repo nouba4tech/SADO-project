@@ -22,7 +22,7 @@ export function PublishForm({ storeId, productId, ready }: { storeId: string; pr
         <span>
           Je suis l&apos;auteur de ce contenu ou j&apos;ai le droit de le vendre, et il respecte les{" "}
           <Link href="/conditions" target="_blank" className="font-semibold text-brand underline">
-            conditions de SADO
+            conditions de SaDo
           </Link>
           .
         </span>

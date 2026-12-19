@@ -15,18 +15,18 @@ export default async function TermsPage() {
     <LegalPage
       title="Conditions d'utilisation"
       updated="15 décembre 2026"
-      intro={<>Ces conditions s&apos;appliquent aux vendeurs qui ouvrent une boutique sur SADO, plateforme éditée par {name}. Créer un compte vaut acceptation.</>}
+      intro={<>Ces conditions s&apos;appliquent aux vendeurs qui ouvrent une boutique sur SaDo, plateforme éditée par {name}. Créer un compte vaut acceptation.</>}
       sections={[
         { title: "Le service", body: [
-          "SADO permet de créer une boutique en ligne, d'y vendre des produits numériques et des services, d'encaisser les paiements par Mobile Money et de livrer automatiquement les fichiers.",
-          "Le vendeur est seul vendeur de ses produits. SADO fournit l'outil, encaisse le paiement pour le compte du vendeur et lui reverse sa part.",
+          "SaDo permet de créer une boutique en ligne, d'y vendre des produits numériques et des services, d'encaisser les paiements par Mobile Money et de livrer automatiquement les fichiers.",
+          "Le vendeur est seul vendeur de ses produits. SaDo fournit l'outil, encaisse le paiement pour le compte du vendeur et lui reverse sa part.",
         ] },
         { title: "Le compte", body: [
           "Vous devez être majeur, ou représenter légalement une entreprise, et donner des informations exactes.",
           "Vous êtes responsable de votre mot de passe et de ce qui est fait depuis votre compte. Nous vous conseillons d'activer la double authentification. Prévenez-nous immédiatement en cas d'accès suspect.",
         ] },
         { title: "Commission et retraits", body: [
-          <>SADO retient {formatPercent(percent)} du montant de chaque vente payante. Le taux applicable est celui en vigueur au moment de la commande. Toute hausse est annoncée avant de s&apos;appliquer aux ventes suivantes.</>,
+          <>SaDo retient {formatPercent(percent)} du montant de chaque vente payante. Le taux applicable est celui en vigueur au moment de la commande. Toute hausse est annoncée avant de s&apos;appliquer aux ventes suivantes.</>,
           <>Le montant d&apos;une vente devient retirable {SALE_HOLD_DAYS} jours après le paiement. Le retrait minimum est de {formatFCFA(MIN_WITHDRAWAL)}, vers le numéro Mobile Money que vous avez enregistré. Vous êtes responsable de l&apos;exactitude de ce numéro.</>,
           "Vous restez responsable de vos impôts, taxes et déclarations.",
         ] },
@@ -39,13 +39,13 @@ export default async function TermsPage() {
           "Les coordonnées de vos clients ne servent qu'à traiter leurs commandes et à les assister. Vous ne pouvez ni les revendre ni leur envoyer de publicité sans leur accord.",
         ] },
         { title: "Suspension", body: [
-          "SADO peut suspendre une boutique ou bloquer ses retraits en cas de fraude, de contenu interdit, de plaintes répétées ou de demande d'une autorité. Le motif est affiché dans votre tableau de bord et vous pouvez le contester.",
+          "SaDo peut suspendre une boutique ou bloquer ses retraits en cas de fraude, de contenu interdit, de plaintes répétées ou de demande d'une autorité. Le motif est affiché dans votre tableau de bord et vous pouvez le contester.",
           "Les sommes liées à des ventes frauduleuses ou contestées peuvent être retenues le temps de régler le litige, et servir à rembourser les clients.",
         ] },
-        { title: "Vos contenus", body: ["Vous gardez tous les droits sur vos contenus. Vous autorisez SADO à les héberger, les afficher et les livrer, uniquement pour faire fonctionner votre boutique."] },
+        { title: "Vos contenus", body: ["Vous gardez tous les droits sur vos contenus. Vous autorisez SaDo à les héberger, les afficher et les livrer, uniquement pour faire fonctionner votre boutique."] },
         { title: "Disponibilité et responsabilité", body: [
           "Nous faisons notre possible pour que le service soit disponible, sans pouvoir garantir l'absence totale d'interruption, notamment chez les opérateurs Mobile Money. Gardez une copie de vos fichiers.",
-          "SADO n'est pas responsable du contenu des produits vendus par les vendeurs, ni des pertes indirectes.",
+          "SaDo n'est pas responsable du contenu des produits vendus par les vendeurs, ni des pertes indirectes.",
         ] },
         { title: "Fin du compte", body: ["Vous pouvez supprimer votre compte à tout moment depuis « Mon compte », après avoir retiré votre solde. Vos clients gardent l'accès à ce qu'ils ont acheté."] },
         { title: "Modifications, droit applicable et contact", body: [

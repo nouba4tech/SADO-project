@@ -76,7 +76,7 @@ export function Sidebar({ storeId, isOwner, initialMini }: { storeId: string; is
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-white">
         <Image src="/brand/sado-icon.png" alt="" width={26} height={26} />
       </span>
-      <span className="text-xl font-extrabold tracking-tight text-white">Sado</span>
+      <span className="text-xl font-extrabold tracking-tight text-white">SaDo</span>
     </div>
   );
 

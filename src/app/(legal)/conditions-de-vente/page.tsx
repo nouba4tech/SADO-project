@@ -11,12 +11,12 @@ export default async function SalesTermsPage() {
     <LegalPage
       title="Conditions de vente"
       updated="15 décembre 2026"
-      intro={<>Ces conditions s&apos;appliquent à tout achat dans une boutique hébergée par SADO, plateforme éditée par {companyName(info)}.</>}
+      intro={<>Ces conditions s&apos;appliquent à tout achat dans une boutique hébergée par SaDo, plateforme éditée par {companyName(info)}.</>}
       sections={[
-        { title: "Qui vend ?", body: ["Le produit est vendu par la boutique dont le nom figure sur la page. SADO héberge la boutique, encaisse le paiement pour le vendeur et livre les fichiers."] },
+        { title: "Qui vend ?", body: ["Le produit est vendu par la boutique dont le nom figure sur la page. SaDo héberge la boutique, encaisse le paiement pour le vendeur et livre les fichiers."] },
         { title: "Prix et paiement", body: [
           "Les prix sont en francs CFA (XAF). Le montant à payer est affiché avant de valider.",
-          "Le paiement se fait par Airtel Money ou Moov Money : vous recevez une demande sur votre téléphone et la confirmez avec votre code secret. Ne donnez jamais ce code à quelqu'un, SADO ne vous le demandera pas.",
+          "Le paiement se fait par Airtel Money ou Moov Money : vous recevez une demande sur votre téléphone et la confirmez avec votre code secret. Ne donnez jamais ce code à quelqu'un, SaDo ne vous le demandera pas.",
         ] },
         { title: "Livraison", body: [
           "Pour un produit numérique, la page d'accès s'ouvre dès que le paiement est confirmé. Gardez son adresse : elle est personnelle et vous permet de retrouver votre achat.",
@@ -25,11 +25,11 @@ export default async function SalesTermsPage() {
         { title: "Remboursement", body: [
           "Un produit numérique étant livré immédiatement, il n'est pas remboursé en cas de simple changement d'avis une fois l'accès ouvert.",
           <>Vous êtes remboursé si le produit n&apos;est pas livré, si le fichier est inutilisable, ou s&apos;il ne correspond pas à sa description, et que le vendeur ne règle pas le problème. Signalez-le dans les {SALE_HOLD_DAYS} jours : l&apos;argent n&apos;est pas encore versé au vendeur pendant ce délai.</>,
-          "Contactez d'abord la boutique, avec la référence de votre commande. Sans réponse, écrivez à SADO.",
+          "Contactez d'abord la boutique, avec la référence de votre commande. Sans réponse, écrivez à SaDo.",
           "Un montant débité deux fois pour la même commande est toujours remboursé.",
         ] },
         { title: "Utilisation des produits", body: ["Sauf mention contraire du vendeur, les produits sont destinés à votre usage personnel. Il est interdit de les revendre, de les partager publiquement ou de diffuser votre lien d'accès."] },
-        { title: "Signaler un problème", body: [<>Contenu illégal, arnaque ou litige : contactez SADO <Contact info={info} />.</>] },
+        { title: "Signaler un problème", body: [<>Contenu illégal, arnaque ou litige : contactez SaDo <Contact info={info} />.</>] },
         { title: "Droit applicable", body: ["Ces conditions sont soumises au droit tchadien. Nous cherchons d'abord une solution amiable ; à défaut, les tribunaux de N'Djamena sont compétents."] },
       ]}
     />

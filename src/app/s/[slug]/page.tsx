@@ -168,7 +168,7 @@ export default async function StorefrontPage({ params }: PageProps<"/s/[slug]">)
         )}
         Boutique propulsée par{" "}
         <Link href="/" className="font-bold text-brand">
-          SADO
+          SaDo
         </Link>
         <LegalLinks buyer />
       </footer>

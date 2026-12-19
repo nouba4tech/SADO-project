@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-// Politique de sécurité du contenu : seuls les scripts de SADO, marqués d'un jeton
+// Politique de sécurité du contenu : seuls les scripts de SaDo, marqués d'un jeton
 // unique par requête, peuvent s'exécuter. Un script injecté serait ignoré.
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");

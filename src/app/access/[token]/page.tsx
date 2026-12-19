@@ -223,7 +223,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
       <footer className="border-t border-slate-100 py-8 text-center text-sm text-slate-500">
         Paiement sécurisé par{" "}
         <Link href="/" className="font-bold text-brand">
-          SADO
+          SaDo
         </Link>
       </footer>
     </div>

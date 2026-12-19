@@ -7,7 +7,7 @@ import { slugify } from "@/lib/format";
 import { TEMPLATES } from "@/lib/storefront";
 import { updateStoreAddress, updateStoreGeneral, updateStoreLook, updateStorePixels, type StoreFormState } from "../../actions";
 
-// Bleu, jaune et rouge SADO, puis quelques couleurs neutres.
+// Bleu, jaune et rouge SaDo, puis quelques couleurs neutres.
 const SWATCHES = ["#036BF0", "#FCCA07", "#E40836", "#0F172A", "#059669", "#7C3AED", "#EA580C"];
 
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {

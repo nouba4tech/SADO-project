@@ -57,7 +57,7 @@ export async function testWebhook(storeId: string, id: string) {
   const webhook = await prisma.webhook.findFirst({ where: { id, storeId } });
   if (!webhook) return { error: "Webhook introuvable." };
   if (!(await allow("webhook-test", storeId, 20, 10 * 60))) return { error: TOO_MANY };
-  const result = await deliverWebhook(webhook, "test", { message: "Ceci est un test envoyé depuis SADO." });
+  const result = await deliverWebhook(webhook, "test", { message: "Ceci est un test envoyé depuis SaDo." });
   revalidatePath(`/dashboard/${storeId}/automations`);
   if (result.ok) return { success: `Reçu (code ${result.status}).` };
   return { error: result.status ? `Votre serveur a répondu avec le code ${result.status}.` : "Adresse injoignable." };

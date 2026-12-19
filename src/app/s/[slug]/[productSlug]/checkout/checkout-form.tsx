@@ -202,7 +202,7 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
       </SubmitButton>
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
-        <Lock size={12} /> Paiement sécurisé par SADO. Vos données ne sont jamais revendues.
+        <Lock size={12} /> Paiement sécurisé par SaDo. Vos données ne sont jamais revendues.
       </p>
       <p className="text-center text-xs text-slate-500">
         En commandant, vous acceptez les{" "}

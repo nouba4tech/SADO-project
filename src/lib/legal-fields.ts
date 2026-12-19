@@ -1,6 +1,6 @@
 // Identité de l'entreprise, saisie dans /admin et affichée dans les pages légales.
 export const LEGAL_FIELDS = [
-  { id: "company", label: "Nom de l'entreprise", placeholder: "SADO SARL" },
+  { id: "company", label: "Nom de l'entreprise", placeholder: "SaDo SARL" },
   { id: "form", label: "Forme et capital", placeholder: "SARL au capital de ... FCFA" },
   { id: "rccm", label: "Numéro RCCM", placeholder: "" },
   { id: "nif", label: "NIF", placeholder: "" },

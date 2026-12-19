@@ -12,16 +12,16 @@ const MINUTES = 10;
 const MAX_ATTEMPTS = 5;
 
 const TEXTS: Record<CodePurpose, { subject: string; heading: string; line: string }> = {
-  VERIFY_EMAIL: { subject: "Confirmez votre adresse", heading: "Confirmez votre adresse e-mail", line: "Entrez ce code sur SADO pour activer votre compte." },
-  CHANGE_EMAIL: { subject: "Nouvelle adresse e-mail", heading: "Confirmez votre nouvelle adresse", line: "Entrez ce code sur SADO pour utiliser cette adresse." },
-  TWO_FACTOR: { subject: "Code de sécurité", heading: "Votre code de sécurité", line: "Entrez ce code sur SADO pour confirmer que c'est bien vous." },
+  VERIFY_EMAIL: { subject: "Confirmez votre adresse", heading: "Confirmez votre adresse e-mail", line: "Entrez ce code sur SaDo pour activer votre compte." },
+  CHANGE_EMAIL: { subject: "Nouvelle adresse e-mail", heading: "Confirmez votre nouvelle adresse", line: "Entrez ce code sur SaDo pour utiliser cette adresse." },
+  TWO_FACTOR: { subject: "Code de sécurité", heading: "Votre code de sécurité", line: "Entrez ce code sur SaDo pour confirmer que c'est bien vous." },
 };
 
 const hash = (userId: string, purpose: CodePurpose, code: string) => keyedHash("code", `${userId}:${purpose}:${code}`);
 
 // Renvoie un message d'erreur, ou null si le code est parti.
 export async function sendCode(userId: string, purpose: CodePurpose, email: string): Promise<string | null> {
-  if (!emailConfigured()) return "L'envoi d'e-mails n'est pas encore activé sur SADO.";
+  if (!emailConfigured()) return "L'envoi d'e-mails n'est pas encore activé sur SaDo.";
   if (!(await allow("code-send", `${userId}:${purpose}`, 10, 30 * 60))) return "Trop de codes demandés. Réessayez dans 30 minutes.";
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   const data = { codeHash: hash(userId, purpose, code), email, attempts: 0, expiresAt: new Date(Date.now() + MINUTES * 60_000) };
@@ -29,9 +29,9 @@ export async function sendCode(userId: string, purpose: CodePurpose, email: stri
   const text = TEXTS[purpose];
   const sent = await sendEmail({
     to: email,
-    subject: `${code} : ${text.subject} (SADO)`,
+    subject: `${code} : ${text.subject} (SaDo)`,
     heading: text.heading,
-    lines: [text.line, `Code : ${code}`, `Il est valable ${MINUTES} minutes. Ne le donnez à personne : l'équipe SADO ne vous le demandera jamais.`],
+    lines: [text.line, `Code : ${code}`, `Il est valable ${MINUTES} minutes. Ne le donnez à personne : l'équipe SaDo ne vous le demandera jamais.`],
   });
   return sent ? null : "L'e-mail n'a pas pu être envoyé. Réessayez dans un instant.";
 }

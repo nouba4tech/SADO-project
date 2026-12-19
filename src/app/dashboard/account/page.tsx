@@ -31,7 +31,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
         <PageHeader title="Mon compte" description={user.email} back={{ href: "/dashboard", label: "Tableau de bord" }} />
         {required === "2fa" && !user.twoFactor && (
           <p role="alert" className="rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">
-            L&apos;administration de SADO exige la double authentification. Activez-la ci-dessous pour continuer.
+            L&apos;administration de SaDo exige la double authentification. Activez-la ci-dessous pour continuer.
           </p>
         )}
         <section className="card p-6">

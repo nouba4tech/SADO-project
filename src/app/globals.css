@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Charte SADO : les trois couleurs du logo (bleu, jaune, rouge). */
+/* Charte SaDo : les trois couleurs du logo (bleu, jaune, rouge). */
 @theme inline {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 

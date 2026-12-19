@@ -29,5 +29,5 @@ export function totpStep(secret: string, code: string, now = Date.now()) {
 }
 
 export function totpUri(secret: string, account: string) {
-  return `otpauth://totp/${encodeURIComponent(`SADO:${account}`)}?secret=${secret}&issuer=SADO`;
+  return `otpauth://totp/${encodeURIComponent(`SaDo:${account}`)}?secret=${secret}&issuer=SaDo`;
 }

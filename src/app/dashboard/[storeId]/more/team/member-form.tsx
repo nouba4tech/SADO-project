@@ -16,7 +16,7 @@ export function MemberForm({ storeId }: { storeId: string }) {
         required
         defaultValue={state.values?.email}
         error={state.fieldErrors?.email}
-        hint="Elle doit déjà avoir un compte SADO."
+        hint="Elle doit déjà avoir un compte SaDo."
       />
       <div className="flex items-center gap-4">
         <SubmitButton className="btn-primary">Ajouter</SubmitButton>

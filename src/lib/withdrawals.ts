@@ -97,7 +97,7 @@ export async function processWithdrawal(id: string) {
         await settleWithdrawal(id, "REJECTED", message);
         return;
       }
-      // Solde SADO insuffisant, plafond, clé refusée... : nouvel essai plus tard, avec une nouvelle référence.
+      // Solde SaDo insuffisant, plafond, clé refusée... : nouvel essai plus tard, avec une nouvelle référence.
       await prisma.withdrawal.updateMany({ where: { id, status: "PENDING" }, data: { attempt: { increment: 1 }, lastError: `${error.code} : ${error.message}`.slice(0, 300) } });
       return;
     }

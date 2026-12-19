@@ -54,7 +54,7 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/da
         {[
           ["Ventes", formatNumber(totals._count)],
           ["Payé par les clients", formatFCFA(totals._sum.total ?? 0)],
-          ["Commission SADO", formatFCFA(totals._sum.fees ?? 0)],
+          ["Commission SaDo", formatFCFA(totals._sum.fees ?? 0)],
           ["Vous recevez", formatFCFA(totals._sum.sellerAmount ?? 0)],
         ].map(([label, value]) => (
           <div key={label} className="card p-4 sm:p-5">

@@ -179,7 +179,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
                 </li>
               )}
               <li className="flex items-center gap-3">
-                <ShieldCheck size={18} className="text-slate-500" /> Paiement sécurisé par SADO
+                <ShieldCheck size={18} className="text-slate-500" /> Paiement sécurisé par SaDo
               </li>
             </ul>
           </div>
@@ -216,7 +216,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       <footer className="mt-12 border-t border-slate-100 py-8 text-center text-sm text-slate-500">
         Boutique propulsée par{" "}
         <Link href="/" className="font-bold text-brand">
-          SADO
+          SaDo
         </Link>
         <LegalLinks buyer />
       </footer>

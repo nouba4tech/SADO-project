@@ -117,7 +117,7 @@ export const createPayout = (input: { reference: string; amount: number; provide
       amount: input.amount,
       currency: CURRENCY,
       recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: OPERATORS[input.provider], country: input.country ?? COUNTRY },
-      description: input.description ?? "Retrait SADO",
+      description: input.description ?? "Retrait SaDo",
       client_reference: input.reference,
     },
     input.reference,

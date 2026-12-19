@@ -10,11 +10,11 @@ const jakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "SADO — Vendez vos produits digitaux",
-    template: "%s · SADO",
+    default: "SaDo — Vendez vos produits digitaux",
+    template: "%s · SaDo",
   },
   description:
-    "SADO, la plateforme tchadienne pour vendre ebooks, formations, templates et services en ligne, payés par Mobile Money.",
+    "SaDo, la plateforme tchadienne pour vendre ebooks, formations, templates et services en ligne, payés par Mobile Money.",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

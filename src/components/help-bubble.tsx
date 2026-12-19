@@ -1,12 +1,12 @@
 import { MessageCircle } from "lucide-react";
 
-// Assistance SADO sur WhatsApp. Absente des boutiques : là, le client contacte le vendeur.
+// Assistance SaDo sur WhatsApp. Absente des boutiques : là, le client contacte le vendeur.
 const SUPPORT_WHATSAPP = "23563704218";
 
 export function HelpBubble() {
   return (
     <a
-      href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Bonjour, j'ai besoin d'aide sur SADO.")}`}
+      href={`https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent("Bonjour, j'ai besoin d'aide sur SaDo.")}`}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Aide sur WhatsApp"

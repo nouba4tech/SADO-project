@@ -35,7 +35,7 @@ export async function logSecurity(user: { id: string; email: string }, type: Sec
   after(() =>
     sendEmail({
       to: user.email,
-      subject: `Sécurité de votre compte SADO : ${event.label.toLowerCase()}`,
+      subject: `Sécurité de votre compte SaDo : ${event.label.toLowerCase()}`,
       heading: event.label,
       lines: [
         ...(detail ? [detail] : []),
