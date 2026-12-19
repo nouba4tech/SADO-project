@@ -69,7 +69,7 @@ export function CoverUploader({ storeId, productId, coverUrl }: { storeId: strin
               <ImagePlus size={22} />
             </span>
             <span className="mt-3 text-sm font-bold">Ajouter une image de couverture</span>
-            <span className="mt-1 text-xs text-slate-500">Glissez-déposez ou cliquez · JPG, PNG, WebP · 5 Mo max · format 4:3 conseillé (1200 × 900)</span>
+            <span className="mt-1 text-xs text-slate-500">1200 × 900 conseillé, 5 Mo max</span>
           </button>
         )}
 

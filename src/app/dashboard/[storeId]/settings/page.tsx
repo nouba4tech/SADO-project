@@ -28,7 +28,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Paramètres" description="Tout ce qui concerne votre boutique." back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }} />
+      <PageHeader title="Paramètres" back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }} />
       <div className="mt-6">
         <FilterTabs active={tab} tabs={TABS.map((t) => ({ ...t, href: `${base}?tab=${t.key}` }))} />
       </div>
@@ -58,7 +58,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
         {tab === "adresse" && (
           <>
             <section className="card p-6">
-              <h2 className="mb-4 text-lg font-bold">Le lien de votre boutique</h2>
+              <h2 className="mb-4 text-lg font-bold">Votre lien</h2>
               <SharePanel url={`${appUrl()}/s/${store.slug}`} text={`Découvrez ${store.name}`} />
             </section>
             <AddressForm storeId={store.id} slug={store.slug} baseUrl={`${appUrl().replace(/^https?:\/\//, "")}/s/`} />
@@ -73,7 +73,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
         {tab === "retrait" && (
           <section className="card p-6">
             <h2 className="text-lg font-bold">Compte de retrait</h2>
-            <p className="mb-5 mt-1 text-sm text-slate-500">Le numéro Mobile Money qui reçoit vos gains. Pour votre sécurité, votre mot de passe peut être redemandé.</p>
+            <p className="mb-5 mt-1 text-sm text-slate-500">Le numéro Mobile Money qui reçoit vos gains.</p>
             <div className="max-w-md">
               <PayoutForm storeId={storeId} provider={payout?.provider} phone={payout?.phone} />
             </div>

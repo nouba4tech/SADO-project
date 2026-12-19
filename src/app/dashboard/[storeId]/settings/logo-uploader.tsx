@@ -33,7 +33,7 @@ export function LogoUploader({ storeId, logoUrl, name, color }: { storeId: strin
   return (
     <section className="card p-6">
       <h2 className="text-lg font-bold">Logo</h2>
-      <p className="mt-1 text-sm text-slate-500">Image carrée conseillée · JPG, PNG ou WebP · 2 Mo max.</p>
+      <p className="mt-1 text-sm text-slate-500">Image carrée, 2 Mo max.</p>
       <div className="mt-5 flex flex-wrap items-center gap-4">
         <span className="relative grid h-16 w-16 place-items-center overflow-hidden rounded-2xl text-lg font-bold text-white" style={{ background: color }}>
           {logoUrl ? <Image src={logoUrl} alt="Logo de la boutique" fill sizes="64px" className="object-cover" /> : initials(name)}

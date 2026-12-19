@@ -24,14 +24,14 @@ export function PageHeader({ title, description, back, children }: { title: stri
   );
 }
 
-export function EmptyState({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
+export function EmptyState({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text?: string }) {
   return (
     <div className="card mt-6 flex flex-col items-center px-6 py-16 text-center">
       <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand">
         <Icon size={26} />
       </span>
       <p className="mt-5 text-lg font-bold">{title}</p>
-      <p className="mt-1 max-w-md text-sm text-slate-500">{text}</p>
+      {text && <p className="mt-1 max-w-md text-sm text-slate-500">{text}</p>}
     </div>
   );
 }

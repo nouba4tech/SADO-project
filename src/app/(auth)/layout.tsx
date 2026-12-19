@@ -2,10 +2,9 @@ import { CheckCircle2 } from "lucide-react";
 import { Logo } from "@/components/logo";
 
 const points = [
-  "Boutique en ligne prête en 2 minutes",
-  "Paiement par Airtel Money et Moov Money",
-  "Livraison automatique de vos fichiers",
-  "Retraits rapides sur votre Mobile Money",
+  "Airtel Money et Moov Money",
+  "Livraison automatique",
+  "Retraits sur votre numéro",
 ];
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +21,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <div className="relative mt-auto max-w-md">
           <h2 className="text-4xl font-extrabold leading-tight">
-            Transformez votre savoir en revenus, depuis le Tchad.
+            Vendez votre savoir en ligne.
           </h2>
           <ul className="mt-8 space-y-3 text-white/90">
             {points.map((point) => (

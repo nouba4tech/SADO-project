@@ -13,7 +13,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Bon retour 👋</h1>
-      <p className="mt-2 text-slate-500">Connectez-vous pour gérer votre boutique SADO.</p>
       {reset === "1" && <p role="status" className="mt-6 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700">Mot de passe modifié. Connectez-vous.</p>}
       <div className="mt-8">
         <LoginForm next={typeof next === "string" ? next : undefined} />

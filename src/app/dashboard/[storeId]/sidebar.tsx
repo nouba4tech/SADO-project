@@ -9,6 +9,8 @@ import {
   LayoutGrid,
   LayoutDashboard,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   ReceiptText,
   ShoppingCart,
   TrendingUp,
@@ -29,7 +31,7 @@ const items: { href: string; label: string; icon: LucideIcon; ownerOnly?: boolea
   { href: "/more", label: "Autres", icon: LayoutGrid },
 ];
 
-export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolean }) {
+export function Sidebar({ storeId, isOwner, initialMini }: { storeId: string; isOwner: boolean; initialMini: boolean }) {
   const pathname = usePathname();
   // Le menu mobile reste ouvert tant qu'on est sur la page où il a été ouvert :
   // il se ferme donc de lui-même après une navigation.
@@ -37,9 +39,16 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
   const open = openedOn === pathname;
   const setOpen = (value: boolean) => setOpenedOn(value ? pathname : null);
   const base = `/dashboard/${storeId}`;
+  const [mini, setMini] = useState(initialMini);
+  const toggleMini = () => {
+    const value = mini ? "full" : "mini";
+    setMini(!mini);
+    document.getElementById("shell")?.setAttribute("data-menu", value);
+    document.cookie = `sado_menu=${value}; path=/dashboard; max-age=31536000; samesite=lax`;
+  };
 
-  const nav = (
-    <nav className="space-y-1 px-3">
+  const nav = (compact: boolean) => (
+    <nav className={`space-y-2 ${compact ? "px-4" : "px-5"}`}>
       {items.filter((item) => isOwner || !item.ownerOnly).map(({ href, label, icon: Icon }) => {
         const target = base + href;
         const active = href === "" ? pathname === base : pathname.startsWith(target) || (href === "/more" && pathname === `${base}/settings`);
@@ -47,12 +56,15 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
           <Link
             key={label}
             href={target}
-            className={`flex h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition ${
+            aria-current={active ? "page" : undefined}
+            aria-label={compact ? label : undefined}
+            title={compact ? label : undefined}
+            className={`flex h-12 items-center gap-3.5 rounded-xl text-[15px] font-semibold transition ${compact ? "justify-center" : "px-4"} ${
               active ? "bg-white text-brand shadow-sm" : "text-white/85 hover:bg-white/10 hover:text-white"
             }`}
           >
-            <Icon size={19} strokeWidth={active ? 2.4 : 1.9} />
-            {label}
+            <Icon size={21} strokeWidth={active ? 2.3 : 1.8} className="shrink-0" />
+            {!compact && label}
           </Link>
         );
       })}
@@ -60,7 +72,7 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
   );
 
   const brand = (
-    <div className="flex h-[72px] items-center gap-2.5 px-6">
+    <div className="flex h-20 items-center gap-2.5">
       <span className="grid h-9 w-9 place-items-center rounded-xl bg-white">
         <Image src="/brand/sado-icon.png" alt="" width={26} height={26} />
       </span>
@@ -73,21 +85,27 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="grid h-10 w-10 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden"
         aria-label="Ouvrir le menu"
       >
         <Menu size={20} />
       </button>
 
       {/* Bureau */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-brand lg:flex">
-        {brand}
-        <div className="mt-2 flex-1 overflow-y-auto pb-6">{nav}</div>
-        <div className="flex gap-1.5 px-6 pb-6">
-          <span className="h-1.5 w-8 rounded-full bg-white/80" />
-          <span className="h-1.5 w-4 rounded-full bg-sun" />
-          <span className="h-1.5 w-4 rounded-full bg-flame" />
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-brand transition-[width] group-data-[menu=mini]/shell:w-20 lg:flex">
+        <div className={`flex items-center ${mini ? "h-20 justify-center" : "justify-between pl-6 pr-4"}`}>
+          {!mini && brand}
+          <button
+            type="button"
+            onClick={toggleMini}
+            aria-expanded={!mini}
+            aria-label={mini ? "Agrandir le menu" : "Réduire le menu"}
+            className="grid h-10 w-10 place-items-center rounded-xl text-white/85 hover:bg-white/10 hover:text-white"
+          >
+            {mini ? <PanelLeftOpen size={21} /> : <PanelLeftClose size={21} />}
+          </button>
         </div>
+        <div className="mt-4 flex-1 overflow-y-auto pb-6">{nav(mini)}</div>
       </aside>
 
       {/* Mobile */}
@@ -95,13 +113,13 @@ export function Sidebar({ storeId, isOwner }: { storeId: string; isOwner: boolea
         <div className="fixed inset-0 z-50 lg:hidden">
           <button className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} aria-label="Fermer le menu" />
           <aside className="absolute inset-y-0 left-0 flex w-72 flex-col bg-brand">
-            <div className="flex items-center justify-between pr-4">
+            <div className="flex items-center justify-between pl-6 pr-4">
               {brand}
               <button onClick={() => setOpen(false)} className="text-white/80" aria-label="Fermer le menu">
                 <X size={22} />
               </button>
             </div>
-            <div className="mt-2 flex-1 overflow-y-auto pb-6">{nav}</div>
+            <div className="mt-2 flex-1 overflow-y-auto pb-6">{nav(false)}</div>
           </aside>
         </div>
       )}

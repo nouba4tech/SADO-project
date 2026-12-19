@@ -19,15 +19,16 @@ export function UserMenu({ name, email, initials, isAdmin }: { name: string; ema
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative shrink-0">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-3 rounded-xl py-1.5 pl-1.5 pr-2 hover:bg-slate-50"
         aria-expanded={open}
+        aria-label="Mon compte"
       >
         <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand">{initials}</span>
-        <span className="hidden text-left md:block">
+        <span className="hidden text-left xl:block">
           <span className="block text-sm font-bold leading-tight">{name}</span>
           <span className="block text-xs text-slate-500">{email}</span>
         </span>

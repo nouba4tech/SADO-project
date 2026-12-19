@@ -116,7 +116,7 @@ export function FilesManager({ storeId, productId, files }: { storeId: string; p
             </span>
             <span className="mt-3 text-sm font-bold">Ajouter des fichiers</span>
             <span className="mt-1 text-xs text-slate-500">
-              PDF, ZIP, vidéo, audio… · {formatBytes(UPLOAD_RULES.file.maxBytes)} max par fichier · 20 fichiers max
+              PDF, ZIP, vidéo, audio… {formatBytes(UPLOAD_RULES.file.maxBytes)} max
             </span>
           </>
         )}

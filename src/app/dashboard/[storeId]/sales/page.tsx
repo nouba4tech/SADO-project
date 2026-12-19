@@ -44,7 +44,7 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/da
 
   return (
     <div>
-      <PageHeader title="Ventes" description="Toutes vos commandes payées ou gratuites.">
+      <PageHeader title="Ventes">
         <a href={`/dashboard/${storeId}/export/sales`} className="btn-outline">
           <Download size={16} /> Exporter (CSV)
         </a>
@@ -65,7 +65,7 @@ export default async function SalesPage({ params, searchParams }: PageProps<"/da
       </dl>
 
       {count === 0 && !q ? (
-        <EmptyState icon={ReceiptText} title="Aucune vente pour le moment" text="Partagez le lien de votre boutique sur WhatsApp, Facebook ou TikTok : chaque vente apparaîtra ici." />
+        <EmptyState icon={ReceiptText} title="Aucune vente pour le moment" text="Partagez votre boutique pour démarrer." />
       ) : (
         <>
           <div className="mt-6 flex justify-end">

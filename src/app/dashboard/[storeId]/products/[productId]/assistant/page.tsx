@@ -47,8 +47,8 @@ export default async function ProductAssistantPage({ params, searchParams }: Pag
   const checks = [
     { ok: hasPrice, required: true, label: hasPrice ? `Prix : ${priceLabel(product)}` : "Aucun prix indiqué", step: 2 },
     { ok: hasDelivery, required: true, label: delivery, step: 3 },
-    { ok: Boolean(product.coverUrl), required: false, label: product.coverUrl ? "Image de couverture" : "Pas d'image : un produit illustré inspire plus confiance", step: 1 },
-    { ok: described, required: false, label: described ? "Description" : "Description absente ou très courte", step: 1 },
+    { ok: Boolean(product.coverUrl), required: false, label: product.coverUrl ? "Image de couverture" : "Pas d'image", step: 1 },
+    { ok: described, required: false, label: described ? "Description" : "Description trop courte", step: 1 },
   ];
 
   return (
@@ -63,10 +63,7 @@ export default async function ProductAssistantPage({ params, searchParams }: Pag
         <>
           {product.type === "DIGITAL" && (
             <section className="card p-6">
-              <h2 className="text-lg font-bold">Fichiers à livrer</h2>
-              <p className="mb-5 mt-1 text-sm text-slate-500">
-                Le client les télécharge juste après le paiement. Votre contenu est déjà en ligne ailleurs ? Choisissez plus bas « Rediriger vers un lien ».
-              </p>
+              <h2 className="mb-5 text-lg font-bold">Fichiers à livrer</h2>
               <FilesManager storeId={storeId} productId={productId} files={product.files} />
             </section>
           )}

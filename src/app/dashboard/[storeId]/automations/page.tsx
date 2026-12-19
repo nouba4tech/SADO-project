@@ -21,14 +21,14 @@ export default async function AutomationsPage({ params }: PageProps<"/dashboard/
 
   return (
     <div>
-      <PageHeader title="Automatisation" description="Un webhook envoie chaque vente vers un autre outil : Make, Zapier, n8n ou votre propre site." />
+      <PageHeader title="Automatisation" description="Envoyez vos ventes vers Make, Zapier ou votre site." />
       <section className="card mt-6 p-6">
         <h2 className="mb-4 text-lg font-bold">Nouveau webhook</h2>
         <WebhookForm storeId={storeId} products={products} />
       </section>
 
       {webhooks.length === 0 ? (
-        <EmptyState icon={Zap} title="Aucun webhook" text="Collez ci-dessus l'adresse fournie par votre outil pour recevoir vos ventes en direct." />
+        <EmptyState icon={Zap} title="Aucun webhook" />
       ) : (
         <ul className="mt-6 space-y-4">
           {webhooks.map((w) => {

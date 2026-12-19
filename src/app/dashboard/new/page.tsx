@@ -12,7 +12,7 @@ export default async function NewStorePage() {
   const hasStore = (await prisma.store.count({ where: accessibleBy(user.id) })) > 0;
 
   return (
-    <main className="min-h-screen bg-canvas">
+    <main className="min-h-screen bg-white">
       <header className="mx-auto flex h-20 max-w-5xl items-center px-6">
         <Logo href="/dashboard" />
       </header>
@@ -21,9 +21,6 @@ export default async function NewStorePage() {
           {hasStore ? "Nouvelle boutique" : `Bienvenue ${user.name.split(" ")[0]} !`}
         </p>
         <h1 className="mt-2 text-3xl font-extrabold tracking-tight">Créez votre boutique</h1>
-        <p className="mt-2 text-slate-500">
-          Donnez-lui un nom, c&apos;est tout. Logo, couleur et contacts se règlent ensuite, quand vous voulez.
-        </p>
         <div className="card mt-8 p-6 sm:p-8">
           <CreateStoreForm baseUrl={`${appUrl().replace(/^https?:\/\//, "")}/s/`} />
         </div>

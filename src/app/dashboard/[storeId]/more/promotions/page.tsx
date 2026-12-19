@@ -23,7 +23,7 @@ export default async function PromotionsPage({ params }: PageProps<"/dashboard/[
     <div>
       <PageHeader
         title="Promotions"
-        description="Le client saisit le code au moment de payer. Ajoutez ?promo=VOTRECODE au lien d'un produit pour le préremplir."
+        description="À saisir au moment de payer."
         back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}
       />
       <section className="card mt-6 p-6">
@@ -32,7 +32,7 @@ export default async function PromotionsPage({ params }: PageProps<"/dashboard/[
       </section>
 
       {promotions.length === 0 ? (
-        <EmptyState icon={BadgePercent} title="Aucun code promo" text="Créez un premier code et partagez-le avec vos clients." />
+        <EmptyState icon={BadgePercent} title="Aucun code promo" />
       ) : (
         <ul className="card mt-6 divide-y divide-slate-100 overflow-hidden">
           {promotions.map((p) => {

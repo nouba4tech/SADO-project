@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronsUpDown, LayoutGrid, Plus } from "lucide-react";
+import { Check, ChevronDown, LayoutGrid, Plus, Store } from "lucide-react";
 
 // Sélecteur de boutique, en haut de l'écran.
 export function StoreSwitcher({ stores, currentId }: { stores: { id: string; name: string; color: string }[]; currentId: string }) {
@@ -30,14 +30,14 @@ export function StoreSwitcher({ stores, currentId }: { stores: { id: string; nam
         onClick={() => setOpenedOn(open ? null : pathname)}
         aria-expanded={open}
         aria-label="Changer de boutique"
-        className="flex w-full min-w-0 items-center gap-2.5 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold hover:bg-slate-50"
+        className="flex w-full min-w-0 max-w-60 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold hover:bg-slate-50"
       >
-        <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: current?.color }} />
+        <Store size={18} className="shrink-0" />
         <span className="truncate">{current?.name}</span>
-        <ChevronsUpDown size={15} className="shrink-0 text-slate-400" />
+        <ChevronDown size={16} className="shrink-0 text-slate-400" />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg">
+        <div className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-lg">
           <ul className="max-h-72 overflow-y-auto">
             {stores.map((s) => (
               <li key={s.id}>

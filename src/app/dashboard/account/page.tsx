@@ -23,7 +23,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
     prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { recoveryCodes: true } }),
   ]);
   return (
-    <main className="min-h-screen bg-canvas">
+    <main className="min-h-screen bg-white">
       <header className="mx-auto flex h-20 max-w-xl items-center px-6">
         <Logo href="/dashboard" />
       </header>
@@ -84,8 +84,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/dashboar
           </ul>
         </section>
         <section className="card p-6">
-          <h2 className="text-lg font-bold">Mes données</h2>
-          <p className="mb-4 mt-1 text-sm text-slate-600">Téléchargez une copie des informations liées à votre compte.</p>
+          <h2 className="mb-4 text-lg font-bold">Mes données</h2>
           {/* Téléchargement d'un fichier : pas une navigation interne. */}
           <a href="/dashboard/account/export" className="btn-outline" download>Télécharger mes données</a>
           <h3 className="mb-1 mt-8 font-bold text-flame">Supprimer mon compte</h3>

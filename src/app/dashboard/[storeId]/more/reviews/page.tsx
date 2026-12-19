@@ -22,7 +22,7 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
 
   return (
     <div>
-      <PageHeader title="Avis" description="Seuls vos acheteurs peuvent laisser un avis, depuis leur page d'accès." back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}>
+      <PageHeader title="Avis" back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}>
         {stats._count > 0 && (
           <span className="flex items-center gap-2 text-sm font-semibold">
             <Stars rating={stats._avg.rating ?? 0} /> {(stats._avg.rating ?? 0).toFixed(1).replace(".", ",")} sur 5 · {stats._count} avis
@@ -30,10 +30,10 @@ export default async function ReviewsPage({ params, searchParams }: PageProps<"/
         )}
       </PageHeader>
       {!store.showReviews && (
-        <p className="mt-6 rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">Les avis sont désactivés dans les paramètres : ils n&apos;apparaissent pas sur votre boutique.</p>
+        <p className="mt-6 rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">Avis masqués sur votre boutique (voir Paramètres).</p>
       )}
       {stats._count === 0 ? (
-        <EmptyState icon={Star} title="Aucun avis pour le moment" text="Après un achat, vos clients sont invités à noter le produit." />
+        <EmptyState icon={Star} title="Aucun avis pour le moment" text="Vos acheteurs peuvent noter leurs produits." />
       ) : (
         <ul className="card mt-6 divide-y divide-slate-100 overflow-hidden">
           {reviews.map((r) => (

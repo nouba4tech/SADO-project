@@ -37,7 +37,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
 
   return (
     <div>
-      <PageHeader title="Transactions" description="Votre solde, vos gains et vos retraits.">
+      <PageHeader title="Transactions">
         <a href={`/dashboard/${storeId}/export/transactions`} className="btn-outline">
           <Download size={16} /> Exporter (CSV)
         </a>
@@ -46,21 +46,21 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
       {!paymentsAreLive() && (
         <p className="mt-6 flex items-start gap-2 rounded-xl bg-sun-50 px-4 py-3 text-sm font-medium text-amber-800">
           <FlaskConical size={16} className="mt-0.5 shrink-0" />
-          Mode test : ces montants sont fictifs. Ils disparaîtront de votre solde à l&apos;ouverture des vrais paiements.
+          Mode test : ces montants sont fictifs.
         </p>
       )}
 
       <dl className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {[
-          { label: "Disponible", value: balance.available, hint: "Retirable maintenant" },
-          { label: "En attente", value: balance.pending, hint: `Retirable ${SALE_HOLD_DAYS} jours après la vente` },
-          { label: "Retraits en cours", value: balance.withdrawing, hint: "Versement en cours" },
-          { label: "Déjà retiré", value: balance.withdrawn, hint: "Versé sur votre Mobile Money" },
+          { label: "Disponible", value: balance.available, hint: "" },
+          { label: "En attente", value: balance.pending, hint: `Disponible ${SALE_HOLD_DAYS} jours après la vente` },
+          { label: "Retraits en cours", value: balance.withdrawing, hint: "" },
+          { label: "Déjà retiré", value: balance.withdrawn, hint: "" },
         ].map((s, i) => (
           <div key={s.label} className={i === 0 ? "rounded-2xl bg-brand p-4 text-white sm:p-5" : "card p-4 sm:p-5"}>
             <dt className={`text-sm font-semibold ${i === 0 ? "text-white" : "text-slate-600"}`}>{s.label}</dt>
             <dd className="mt-2 text-lg font-extrabold tracking-tight sm:text-2xl">{formatFCFA(s.value)}</dd>
-            <dd className={`mt-1 text-xs ${i === 0 ? "text-white" : "text-slate-500"}`}>{s.hint}</dd>
+            {s.hint && <dd className="mt-1 text-xs text-slate-500">{s.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -71,7 +71,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
           {payout ? (
             <WithdrawForm storeId={storeId} min={formatFCFA(MIN_WITHDRAWAL)} />
           ) : (
-            <p className="text-sm text-slate-500">Enregistrez d&apos;abord le numéro Mobile Money qui recevra vos retraits.</p>
+            <p className="text-sm text-slate-500">Ajoutez d&apos;abord votre numéro.</p>
           )}
         </section>
         <section className="card p-6">
@@ -82,7 +82,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
               <span className="text-slate-600">{payout.phone}</span>
             </p>
           ) : (
-            <p className="text-sm text-slate-500">Aucun numéro enregistré pour le moment.</p>
+            <p className="text-sm text-slate-500">Aucun numéro.</p>
           )}
           <Link href={`/dashboard/${storeId}/settings?tab=retrait`} className={`${payout ? "btn-outline" : "btn-primary"} mt-4`}>
             {payout ? "Modifier" : "Ajouter mon numéro"}
@@ -91,7 +91,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
       </div>
 
       {count === 0 ? (
-        <EmptyState icon={Wallet} title="Aucun mouvement" text="Vos ventes et vos retraits apparaîtront ici." />
+        <EmptyState icon={Wallet} title="Aucun mouvement" />
       ) : (
         <section className="mt-6">
           <h2 className="text-lg font-bold">Historique</h2>

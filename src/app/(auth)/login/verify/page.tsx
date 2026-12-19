@@ -16,7 +16,7 @@ export default async function VerifyLoginPage({ searchParams }: PageProps<"/logi
     <>
       <h1 className="text-3xl font-extrabold tracking-tight">Vérification</h1>
       <p className="mt-2 text-slate-500">
-        {byEmail ? "Entrez le code à 6 chiffres que nous venons d'envoyer à votre adresse e-mail. Pensez à regarder vos spams." : "Entrez le code à 6 chiffres affiché par votre application d'authentification."}
+        {byEmail ? "Code à 6 chiffres envoyé par e-mail. Regardez aussi vos spams." : "Code à 6 chiffres de votre application."}
       </p>
       <div className="mt-8">
         <VerifyLoginForm next={safeNext(next)} byEmail={byEmail} recovery={user.twoFactor !== null} />

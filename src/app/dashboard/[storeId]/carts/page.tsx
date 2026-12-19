@@ -45,10 +45,10 @@ export default async function CartsPage({ params, searchParams }: PageProps<"/da
 
   return (
     <div>
-      <PageHeader title="Paniers" description="Les commandes commencées mais pas payées. Un message suffit souvent à les récupérer." />
+      <PageHeader title="Paniers" />
 
       {total === 0 ? (
-        <EmptyState icon={ShoppingCart} title="Aucun panier en attente" text="Quand un client commence une commande sans la payer, vous la retrouvez ici pour le relancer." />
+        <EmptyState icon={ShoppingCart} title="Aucun panier en attente" text="Les commandes non payées apparaissent ici." />
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">

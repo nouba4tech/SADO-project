@@ -22,7 +22,7 @@ export default async function TeamPage({ params }: PageProps<"/dashboard/[storeI
     <div>
       <PageHeader
         title="Équipe"
-        description="Un membre gère les produits, les ventes et les clients. Les retraits, les paramètres et l'équipe restent réservés à vous."
+        description="Vos membres n'ont pas accès aux retraits ni aux paramètres."
         back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}
       />
       <section className="card mt-6 p-6">

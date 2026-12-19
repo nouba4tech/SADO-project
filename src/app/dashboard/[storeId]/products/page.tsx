@@ -58,10 +58,7 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Produits</h1>
-          <p className="mt-1 text-sm text-slate-500">Vos produits digitaux et services, publiés ou en préparation.</p>
-        </div>
+        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Produits</h1>
         <Link href={`${base}/new`} className="btn-primary">
           <Plus size={18} /> Nouveau produit
         </Link>
@@ -73,9 +70,6 @@ export default async function ProductsPage({ params, searchParams }: PageProps<"
             <Boxes size={26} />
           </span>
           <p className="mt-5 text-lg font-bold">Créez votre premier produit</p>
-          <p className="mt-1 max-w-md text-sm text-slate-500">
-            Un ebook, une formation, un template, un coaching… Ajoutez une image, un prix et le fichier à livrer : SADO s&apos;occupe du reste.
-          </p>
           <Link href={`${base}/new`} className="btn-primary mt-6">
             <Plus size={18} /> Ajouter un produit
           </Link>

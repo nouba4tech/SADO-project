@@ -119,7 +119,7 @@ export default async function AnalyticsPage({ params, searchParams }: PageProps<
 
   return (
     <div>
-      <PageHeader title="Analytiques" description="Vos propres visites ne sont pas comptées.">
+      <PageHeader title="Analytiques">
         <FilterTabs active={String(period)} tabs={PERIODS.map((p) => ({ key: String(p), label: `${p} jours`, href: `/dashboard/${storeId}/analytics?period=${p}` }))} />
       </PageHeader>
 
@@ -127,13 +127,13 @@ export default async function AnalyticsPage({ params, searchParams }: PageProps<
         {[
           { label: "Visiteurs", value: formatNumber(uniqueVisitors), hint: `${formatNumber(views)} pages vues` },
           { label: "Commandes commencées", value: formatNumber(started), hint: `${percent(started, uniqueVisitors)} des visiteurs` },
-          { label: "Ventes", value: formatNumber(sales), hint: "Payées ou gratuites" },
-          { label: "Taux de conversion", value: percent(sales, uniqueVisitors), hint: "Ventes pour 100 visiteurs" },
+          { label: "Ventes", value: formatNumber(sales), hint: "" },
+          { label: "Taux de conversion", value: percent(sales, uniqueVisitors), hint: "" },
         ].map((s) => (
           <div key={s.label} className="card p-4 sm:p-5">
             <dt className="text-sm font-semibold text-slate-600">{s.label}</dt>
             <dd className="mt-2 text-xl font-extrabold tracking-tight sm:text-2xl">{s.value}</dd>
-            <dd className="mt-1 text-xs text-slate-500">{s.hint}</dd>
+            {s.hint && <dd className="mt-1 text-xs text-slate-500">{s.hint}</dd>}
           </div>
         ))}
       </dl>
@@ -158,9 +158,6 @@ export default async function AnalyticsPage({ params, searchParams }: PageProps<
           rows={[...byCountry].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([label, n]) => ({ label, value: n, text: salesText(n) }))}
         />
       </div>
-      <p className="mt-6 text-sm text-slate-500">
-        Astuce : ajoutez <code className="rounded bg-slate-100 px-1.5 py-0.5">?src=whatsapp</code> à un lien partagé pour savoir d&apos;où viennent vos visiteurs.
-      </p>
     </div>
   );
 }

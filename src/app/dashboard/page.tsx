@@ -34,7 +34,7 @@ export default async function StoresPage() {
   const host = appUrl().replace(/^https?:\/\//, "");
 
   return (
-    <div className="min-h-screen bg-canvas">
+    <div className="min-h-screen bg-white">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-4 sm:px-6">
           <Logo href="/dashboard" />
@@ -43,10 +43,7 @@ export default async function StoresPage() {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Vos boutiques</h1>
-            <p className="mt-1 text-sm text-slate-500">Choisissez une boutique à gérer, ou créez-en une nouvelle.</p>
-          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Vos boutiques</h1>
           <Link href="/dashboard/new" className="btn-primary">
             <Plus size={18} /> Nouvelle boutique
           </Link>

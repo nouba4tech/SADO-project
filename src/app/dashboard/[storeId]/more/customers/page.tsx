@@ -35,14 +35,14 @@ export default async function CustomersPage({ params, searchParams }: PageProps<
 
   return (
     <div>
-      <PageHeader title="Clients" description="Toutes les personnes qui ont commandé chez vous." back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}>
+      <PageHeader title="Clients" back={{ href: `/dashboard/${storeId}/more`, label: "Autres" }}>
         <a href={`/dashboard/${storeId}/export/customers`} className="btn-outline">
           <Download size={16} /> Exporter (CSV)
         </a>
       </PageHeader>
 
       {count === 0 && !q ? (
-        <EmptyState icon={Users} title="Aucun client pour le moment" text="Chaque personne qui passe commande est ajoutée ici automatiquement." />
+        <EmptyState icon={Users} title="Aucun client pour le moment" />
       ) : (
         <>
           <div className="mt-6 flex justify-end">

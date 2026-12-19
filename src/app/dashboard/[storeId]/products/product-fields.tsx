@@ -7,7 +7,7 @@ import { Field } from "@/components/form";
 
 // Champs partagés entre la création et l'édition d'un produit.
 
-type Option<T extends string> = { value: T; label: string; description: string; icon: LucideIcon };
+type Option<T extends string> = { value: T; label: string; description?: string; icon: LucideIcon };
 
 function ChoiceCards<T extends string>({
   name,
@@ -27,7 +27,7 @@ function ChoiceCards<T extends string>({
         return (
           <label
             key={o.value}
-            className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
+            className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition ${
               active ? "border-brand bg-brand-50/60 ring-4 ring-brand-100" : "border-slate-200 hover:border-slate-300"
             }`}
           >
@@ -37,7 +37,7 @@ function ChoiceCards<T extends string>({
             </span>
             <span>
               <span className="block text-sm font-bold">{o.label}</span>
-              <span className="block text-xs text-slate-500">{o.description}</span>
+              {o.description && <span className="block text-xs text-slate-500">{o.description}</span>}
             </span>
           </label>
         );
@@ -60,8 +60,8 @@ export function TypeField({ defaultValue = "DIGITAL", onChange }: { defaultValue
         onChange?.(v);
       }}
       options={[
-        { value: "DIGITAL", label: "Produit digital", description: "Ebook, formation, template… livré automatiquement.", icon: FileDown },
-        { value: "SERVICE", label: "Service", description: "Coaching, consultation, prestation sur rendez-vous.", icon: CalendarCheck },
+        { value: "DIGITAL", label: "Produit digital", description: "Ebook, formation, template", icon: FileDown },
+        { value: "SERVICE", label: "Service", description: "Coaching, consultation", icon: CalendarCheck },
       ]}
     />
   );
@@ -89,9 +89,9 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
         value={pricingType}
         onChange={setPricingType}
         options={[
-          { value: "FIXED", label: "Prix unique", description: "Le même pour tous.", icon: Tag },
-          { value: "PAY_WHAT_YOU_WANT", label: "Prix libre", description: "Le client choisit son prix.", icon: HandCoins },
-          { value: "FREE", label: "Gratuit", description: "Pour attirer des clients.", icon: Gift },
+          { value: "FIXED", label: "Prix unique", icon: Tag },
+          { value: "PAY_WHAT_YOU_WANT", label: "Prix libre", description: "Le client choisit", icon: HandCoins },
+          { value: "FREE", label: "Gratuit", icon: Gift },
         ]}
       />
 
@@ -103,7 +103,7 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
             name="salePrice"
             defaultValue={defaults?.salePrice}
             error={errors.salePrice}
-            hint="Facultatif : c'est le prix payé, le prix de vente s'affiche barré."
+            hint="Facultatif. C'est le prix payé."
             {...amountProps}
           />
         </div>
@@ -116,7 +116,7 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
             name="minPrice"
             defaultValue={defaults?.minPrice}
             error={errors.minPrice}
-            hint="0 ou vide : le client peut payer ce qu'il veut."
+            hint="0 : sans minimum"
             {...amountProps}
           />
           <Field
@@ -124,14 +124,13 @@ export function PricingFields({ defaults, errors, note }: { defaults?: PricingDe
             name="price"
             defaultValue={defaults?.price}
             error={errors.price}
-            hint="Prérempli pour le client."
             {...amountProps}
           />
         </div>
       )}
 
       {pricingType !== "FREE" && (
-        <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+        <p className="text-xs text-slate-500">
           {note}
         </p>
       )}

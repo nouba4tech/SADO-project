@@ -1,8 +1,8 @@
 // Modèles de vitrine proposés aux vendeurs (Paramètres > Boutique).
 export const TEMPLATES = [
-  { id: "classique", label: "Classique", text: "Vos produits en grille, avec leur image." },
-  { id: "vitrine", label: "Vitrine", text: "Une grande bannière à votre couleur, puis la grille." },
-  { id: "liens", label: "Liens", text: "Une liste simple, idéale depuis TikTok ou WhatsApp." },
+  { id: "classique", label: "Classique" },
+  { id: "vitrine", label: "Vitrine" },
+  { id: "liens", label: "Liens" },
 ] as const;
 
 // Le vendeur a-t-il branché un outil de mesure publicitaire ?

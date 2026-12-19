@@ -67,7 +67,7 @@ export function IdentityForm({ storeId, draft }: { storeId: string; draft?: Draf
       </div>
       <div>
         <p className="label mb-2">
-          Image de couverture <span className="font-normal text-slate-500">(conseillée)</span>
+          Image de couverture
         </p>
         <input ref={input} type="file" accept={UPLOAD_RULES.cover.accept} className="hidden" onChange={(e) => choose(e.target.files?.[0])} data-testid="cover" />
         <div className="flex flex-wrap items-center gap-4">
@@ -85,8 +85,7 @@ export function IdentityForm({ storeId, draft }: { storeId: string; draft?: Draf
             )}
           </button>
           <div className="text-xs text-slate-500">
-            <p>JPG, PNG ou WebP · 5 Mo max</p>
-            <p>Format 4:3 conseillé (1200 × 900)</p>
+            <p>1200 × 900 conseillé, 5 Mo max</p>
             {cover && (
               <button type="button" onClick={() => setCover(null)} className="mt-2 inline-flex items-center gap-1 font-bold text-flame">
                 <X size={14} /> Retirer l&apos;image

@@ -24,24 +24,19 @@ export function AfterSaleForm({ storeId, product, back }: Props) {
       value: "MESSAGE" as const,
       icon: MessageSquareText,
       label: "Afficher un message",
-      description: product.type === "DIGITAL" ? "Les fichiers sont téléchargeables juste en dessous." : "Ex : « Je vous contacte sous 24 h sur WhatsApp. »",
+      description: product.type === "DIGITAL" ? "Avec les fichiers à télécharger" : "Ex : je vous contacte sous 24 h",
     },
     {
       value: "REDIRECT" as const,
       icon: ExternalLink,
       label: "Rediriger vers un lien",
-      description: "Groupe WhatsApp/Telegram, plateforme de cours, Calendly…",
+      description: "WhatsApp, Telegram, Calendly…",
     },
   ];
 
   return (
     <form key={JSON.stringify(v ?? null)} action={action} className="card space-y-5 p-6" noValidate>
-      <div>
-        <h2 className="text-lg font-bold">Après le paiement</h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Ce que voit le client sur sa page d&apos;accès, une fois le paiement confirmé.
-        </p>
-      </div>
+      <h2 className="text-lg font-bold">Après le paiement</h2>
       <FormError message={state.error} />
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -50,7 +45,7 @@ export function AfterSaleForm({ storeId, product, back }: Props) {
           return (
             <label
               key={o.value}
-              className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
+              className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition ${
                 active ? "border-brand bg-brand-50/60 ring-4 ring-brand-100" : "border-slate-200 hover:border-slate-300"
               }`}
             >
@@ -89,7 +84,7 @@ export function AfterSaleForm({ storeId, product, back }: Props) {
           placeholder="https://…"
           defaultValue={v?.afterSaleUrl ?? product.afterSaleUrl ?? ""}
           error={errors.afterSaleUrl}
-          hint="Le client est envoyé vers ce lien juste après le paiement. Il n'est jamais visible avant l'achat."
+          hint="Invisible avant l'achat."
         />
       )}
 

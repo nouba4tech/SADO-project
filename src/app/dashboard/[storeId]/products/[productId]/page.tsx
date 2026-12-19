@@ -66,7 +66,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           <h2 className="flex items-center gap-2 text-lg font-bold text-emerald-800">
             <PartyPopper size={20} /> Votre produit est en vente !
           </h2>
-          <p className="mb-4 mt-1 text-sm text-emerald-800">Voici son lien de vente. Partagez-le : vos clients paient et reçoivent leur achat sans que vous ayez rien à faire.</p>
+          <p className="mb-4 mt-1 text-sm text-emerald-800">Partagez son lien.</p>
           <SharePanel url={link} text={product.name} />
         </section>
       )}
@@ -75,7 +75,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         <Link href={`${base}/assistant?step=4`} className="card mt-6 flex items-center gap-4 px-5 py-4 text-sm hover:border-brand-200">
           <span className="min-w-0 flex-1">
             <span className="block font-bold">Ce produit est en brouillon</span>
-            <span className="text-slate-500">Vos clients ne le voient pas encore. Vérifiez ce qu&apos;il manque et publiez-le.</span>
+            <span className="text-slate-500">Vérifier et publier</span>
           </span>
           <ArrowRight size={18} className="shrink-0 text-brand" />
         </Link>
@@ -101,8 +101,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
           <>
             <DetailsForm storeId={storeId} product={product} baseUrl={`/s/${store.slug}/`} />
             <section className="card p-6">
-              <h2 className="text-lg font-bold">Image de couverture</h2>
-              <p className="mb-5 mt-1 text-sm text-slate-500">Elle apparaît sur votre boutique, la page produit et les partages sur les réseaux sociaux.</p>
+              <h2 className="mb-5 text-lg font-bold">Image de couverture</h2>
               <CoverUploader storeId={storeId} productId={productId} coverUrl={product.coverUrl} />
             </section>
             <AfterSaleForm storeId={storeId} product={product} />
@@ -112,10 +111,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
         {tab === "prix" && <PricingForm storeId={storeId} productId={productId} pricing={product} note={await commissionNote()} />}
         {tab === "fichier" && (
           <section className="card p-6">
-            <h2 className="text-lg font-bold">Fichiers à livrer</h2>
-            <p className="mb-5 mt-1 text-sm text-slate-500">
-              Après le paiement, le client les télécharge depuis sa page d&apos;accès. Ils ne sont jamais visibles avant l&apos;achat.
-            </p>
+            <h2 className="mb-5 text-lg font-bold">Fichiers à livrer</h2>
             <FilesManager storeId={storeId} productId={productId} files={product.files} />
           </section>
         )}

@@ -33,12 +33,12 @@ function SaveBar({ state, label = "Enregistrer" }: { state: StoreFormState; labe
   );
 }
 
-function Toggle({ name, label, description, defaultChecked }: { name: string; label: string; description: string; defaultChecked: boolean }) {
+function Toggle({ name, label, description, defaultChecked }: { name: string; label: string; description?: string; defaultChecked: boolean }) {
   return (
     <label className="flex cursor-pointer items-start justify-between gap-4">
       <span>
         <span className="block text-sm font-semibold">{label}</span>
-        <span className="block text-sm text-slate-500">{description}</span>
+        {description && <span className="block text-sm text-slate-500">{description}</span>}
       </span>
       <input type="checkbox" name={name} defaultChecked={defaultChecked} className="peer sr-only" />
       <span className="relative mt-0.5 h-6 w-11 shrink-0 rounded-full bg-slate-200 transition peer-checked:bg-brand peer-focus-visible:ring-4 peer-focus-visible:ring-brand-100 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition peer-checked:after:translate-x-5" />
@@ -75,15 +75,15 @@ export function GeneralForm({ storeId, store }: { storeId: string; store: Genera
           />
           {errors.description && <span className="mt-1.5 block text-xs font-medium text-flame">{errors.description}</span>}
         </label>
-        <Toggle name="showReviews" label="Afficher les avis" description="Les avis clients apparaissent sur vos pages produit." defaultChecked={checked("showReviews")} />
+        <Toggle name="showReviews" label="Afficher les avis" defaultChecked={checked("showReviews")} />
         <Toggle
           name="recoveryEmails"
           label="E-mails de relance"
-          description="Relancer automatiquement les paniers abandonnés et les paiements échoués."
+          description="Relance automatique des paniers abandonnés."
           defaultChecked={checked("recoveryEmails")}
         />
       </Section>
-      <Section title="Contacts" description="Affichés sur votre boutique pour que vos clients puissent vous joindre.">
+      <Section title="Contacts">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field label="E-mail" name="contactEmail" type="email" defaultValue={value("contactEmail")} error={errors.contactEmail} />
           <Field label="Téléphone" name="contactPhone" type="tel" placeholder="+235 ..." defaultValue={value("contactPhone")} error={errors.contactPhone} />
@@ -140,7 +140,7 @@ export function LookForm({ storeId, color: initialColor, template: initialTempla
       <FormError message={state.error} />
       <input type="hidden" name="color" value={color} />
       <input type="hidden" name="template" value={template} />
-      <Section title="Couleur" description="Elle habille votre boutique : boutons, liens et bannière.">
+      <Section title="Couleur">
         <div className="flex flex-wrap items-center gap-3">
           {SWATCHES.map((swatch) => (
             <button
@@ -161,7 +161,7 @@ export function LookForm({ storeId, color: initialColor, template: initialTempla
           </label>
         </div>
       </Section>
-      <Section title="Modèle" description="La présentation de votre page d'accueil.">
+      <Section title="Modèle">
         <div className="grid gap-4 sm:grid-cols-3">
           {TEMPLATES.map((t) => {
             const active = t.id === template;
@@ -175,7 +175,6 @@ export function LookForm({ storeId, color: initialColor, template: initialTempla
               >
                 <TemplateSketch id={t.id} color={color} />
                 <span className="mt-3 block text-sm font-bold">{t.label}</span>
-                <span className="block text-xs text-slate-500">{t.text}</span>
               </button>
             );
           })}
@@ -192,7 +191,7 @@ export function AddressForm({ storeId, slug, baseUrl }: { storeId: string; slug:
   return (
     <form action={action} className="space-y-6" noValidate>
       <FormError message={state.error} />
-      <Section title="Adresse de la boutique" description="Si vous la changez, les liens déjà partagés continuent de fonctionner.">
+      <Section title="Adresse de la boutique" description="Vos anciens liens restent valables.">
         <SlugField baseUrl={baseUrl} value={value} onChange={setValue} error={state.fieldErrors?.slug} />
       </Section>
       <SaveBar state={state} label="Changer l'adresse" />
@@ -216,11 +215,7 @@ export function SlugField({ baseUrl, value, onChange, error }: { baseUrl: string
           onBlur={(e) => slugify(e.target.value) !== value && onChange(slugify(e.target.value))}
         />
       </span>
-      {error ? (
-        <span className="mt-1.5 block text-xs font-medium text-flame">{error}</span>
-      ) : (
-        <span className="mt-1.5 block text-xs font-normal text-slate-500">Lettres, chiffres et tirets uniquement.</span>
-      )}
+      {error && <span className="mt-1.5 block text-xs font-medium text-flame">{error}</span>}
     </label>
   );
 }
@@ -237,13 +232,13 @@ export function PixelsForm({ storeId, pixels }: { storeId: string; pixels: Pixel
       <FormError message={state.error} />
       <Section
         title="Pixels de suivi"
-        description="Mesurez vos publicités : visites, produits vus, commandes commencées et ventes sont signalés automatiquement. Collez seulement l'identifiant, sans code."
+        description="Collez seulement l'identifiant, sans code."
       >
         <Field label="Pixel Meta (Facebook et Instagram)" name="facebookPixel" inputMode="numeric" placeholder="123456789012345" defaultValue={value("facebookPixel")} error={errors.facebookPixel} {...props} />
         <Field label="Google Analytics" name="googleAnalytics" placeholder="G-XXXXXXXXXX" defaultValue={value("googleAnalytics")} error={errors.googleAnalytics} {...props} />
         <Field label="Pixel TikTok" name="tiktokPixel" placeholder="C4XXXXXXXXXXXXXXXXXX" defaultValue={value("tiktokPixel")} error={errors.tiktokPixel} {...props} />
         <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
-          Le nom, l&apos;e-mail et le téléphone de vos clients ne sont jamais transmis à ces outils. Les ventes en mode test ne sont pas signalées.
+          Les coordonnées de vos clients ne sont jamais transmises.
         </p>
       </Section>
       <SaveBar state={state} />

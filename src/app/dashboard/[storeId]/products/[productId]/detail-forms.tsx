@@ -23,7 +23,7 @@ export function DetailsForm({ storeId, product, baseUrl }: { storeId: string; pr
         <TypeField defaultValue={(v?.type as ProductType) ?? product.type} />
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
-        <Field label="Bouton d'achat" name="ctaLabel" required maxLength={30} defaultValue={value("ctaLabel")} error={errors.ctaLabel} hint="Ex : Acheter, Je m'inscris, Réserver ma séance." />
+        <Field label="Bouton d'achat" name="ctaLabel" required maxLength={30} defaultValue={value("ctaLabel")} error={errors.ctaLabel} hint="Ex : Acheter, Réserver" />
         <Field
           label="Adresse du produit"
           name="slug"
@@ -34,7 +34,7 @@ export function DetailsForm({ storeId, product, baseUrl }: { storeId: string; pr
           hint={
             <span className="break-words">
               {baseUrl}
-              {product.slug}. La changer coupe les liens déjà partagés.
+              {product.slug}. Changer coupe les anciens liens.
             </span>
           }
         />
@@ -48,10 +48,7 @@ export function DescriptionForm({ storeId, productId, description }: { storeId: 
   const [state, action] = useActionState<ProductFormState, FormData>(updateProductDescription.bind(null, storeId, productId), {});
   return (
     <form key={JSON.stringify(state.values ?? null)} action={action} className="card space-y-5 p-6" noValidate>
-      <div>
-        <h2 className="text-lg font-bold">Description</h2>
-        <p className="mt-1 text-sm text-slate-500">C&apos;est elle qui convainc : à qui s&apos;adresse le produit, ce qu&apos;il contient, ce que le client va obtenir.</p>
-      </div>
+      <h2 className="text-lg font-bold">Description</h2>
       <label className="block">
         <span className="sr-only">Description du produit</span>
         <textarea
@@ -62,9 +59,7 @@ export function DescriptionForm({ storeId, productId, description }: { storeId: 
           className="field resize-y leading-relaxed"
           placeholder={"Pour qui ?\n\nCe que vous allez apprendre :\n- …\n- …\n\nCe que vous recevez :"}
         />
-        <span className={`mt-1.5 block text-xs ${state.fieldErrors?.description ? "font-medium text-flame" : "text-slate-500"}`}>
-          {state.fieldErrors?.description ?? "Les retours à la ligne sont conservés sur la page produit."}
-        </span>
+        {state.fieldErrors?.description && <span className="mt-1.5 block text-xs font-medium text-flame">{state.fieldErrors.description}</span>}
       </label>
       <FormFooter success={state.success} />
     </form>
@@ -77,11 +72,11 @@ export function UpsellForm({ storeId, productId, upsellId, products }: { storeId
     <form action={action} className="card space-y-5 p-6">
       <div>
         <h2 className="text-lg font-bold">Offre complémentaire</h2>
-        <p className="mt-1 text-sm text-slate-500">Proposez un autre produit à vos clients juste après cet achat, quand ils vous font déjà confiance.</p>
+        <p className="mt-1 text-sm text-slate-500">Proposée juste après l&apos;achat.</p>
       </div>
       <FormError message={state.error} />
       {products.length === 0 ? (
-        <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Ajoutez un deuxième produit à votre boutique pour utiliser cette option.</p>
+        <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-500">Il faut un deuxième produit.</p>
       ) : (
         <>
           <label className="label">
