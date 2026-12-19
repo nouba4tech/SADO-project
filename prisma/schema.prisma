@@ -499,3 +499,19 @@ model PlatformSetting {
   key   String @id
   value String
 }
+
+// Versement de la commission SADO (argent réel uniquement). Le numéro du compte
+// marchand n'est jamais enregistré ici : il reste dans les variables secrètes du serveur.
+model MerchantPayout {
+  id          String            @id @default(cuid())
+  amount      Int
+  fee         Int?
+  status      TransactionStatus @default(PENDING)
+  externalId  String?           @unique
+  lastError   String?
+  lastTryAt   DateTime?
+  createdAt   DateTime          @default(now())
+  processedAt DateTime?
+
+  @@index([createdAt])
+}

@@ -6,6 +6,7 @@ import { getCommissionPercent } from "@/lib/commission";
 import { emailConfigured } from "@/lib/email";
 import { formatDateTime, formatFCFA, formatNumber } from "@/lib/format";
 import { getLegalInfo } from "@/lib/legal";
+import { merchantGain, merchantLabel } from "@/lib/merchant";
 import { eventLabel } from "@/lib/security-events";
 import { countedSales, paymentMode, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
@@ -27,8 +28,11 @@ export default async function AdminPage() {
       SELECT o."reference", p."phone", p."amount" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
       WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
   ]);
-  const [legal, journal] = await Promise.all([
+  const merchant = merchantLabel();
+  const [legal, gain, payouts, journal] = await Promise.all([
     getLegalInfo(),
+    merchantGain(),
+    prisma.merchantPayout.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.securityEvent.findMany({ where: { type: { startsWith: "ADMIN_" } }, orderBy: { createdAt: "desc" }, take: 10, include: { user: { select: { name: true } } } }),
   ]);
   const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
@@ -96,6 +100,28 @@ export default async function AdminPage() {
           </ul>
         </section>
       </div>
+      <section className="card mt-6 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Compte marchand</h2>
+          <span className={`text-sm font-semibold ${merchant ? "text-emerald-700" : "text-amber-700"}`}>{merchant ? `${merchant} · numéro secret enregistré` : "Aucun numéro"}</span>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Gain réel à verser : <strong className="text-ink">{formatFCFA(gain.payable)}</strong>, chaque semaine, frais déduits.
+        </p>
+        {payouts.length > 0 && (
+          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+            {payouts.map((p) => (
+              <li key={p.id} className="flex flex-wrap justify-between gap-x-4 py-2.5">
+                <span>
+                  <span className="font-semibold">{formatFCFA(p.amount)}</span> · {formatDateTime(p.createdAt)}
+                  {p.lastError && <span className="block text-xs font-semibold text-flame">{p.lastError}</span>}
+                </span>
+                <span className="font-semibold">{p.status === "CONFIRMED" ? "Versé" : p.status === "PENDING" ? "En cours" : "Refusé"}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section className="card mt-6 p-6">
         <h2 className="text-lg font-bold">Informations légales</h2>
         <p className="mb-4 mt-1 text-sm text-slate-600">Affichées dans les mentions légales, les conditions et la politique de confidentialité.</p>

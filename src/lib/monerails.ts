@@ -7,7 +7,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const COUNTRY = "TD";
 const CURRENCY = "XAF";
 
-const OPERATORS: Record<string, string> = { AIRTEL_MONEY: "AIRTEL", MOOV_MONEY: "MOOV" };
+const OPERATORS: Record<string, string> = { AIRTEL_MONEY: "AIRTEL", MOOV_MONEY: "MOOV", ORANGE_MONEY: "ORANGE", MTN_MONEY: "MTN" };
 
 export type Collection = {
   id: string;
@@ -109,15 +109,15 @@ export async function findCollection(reference: string) {
   return list.data.find((c) => c.client_reference === reference) ?? null;
 }
 
-export const createPayout = (input: { reference: string; amount: number; provider: string; phone: string; name: string }) =>
+export const createPayout = (input: { reference: string; amount: number; provider: string; phone: string; name: string; country?: string; description?: string }) =>
   call<Payout>(
     "POST",
     "/payouts",
     {
       amount: input.amount,
       currency: CURRENCY,
-      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: OPERATORS[input.provider], country: COUNTRY },
-      description: "Retrait SADO",
+      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: OPERATORS[input.provider], country: input.country ?? COUNTRY },
+      description: input.description ?? "Retrait SADO",
       client_reference: input.reference,
     },
     input.reference,
@@ -128,6 +128,12 @@ export const getPayout = (id: string) => call<Payout>("GET", `/payouts/${encodeU
 export async function findPayout(reference: string) {
   const list = await call<{ data: Payout[] }>("GET", `/payouts?client_reference=${encodeURIComponent(reference)}`);
   return list.data.find((p) => p.client_reference === reference) ?? null;
+}
+
+// Argent disponible chez le prestataire, en FCFA.
+export async function getPlatformBalance() {
+  const balance = await call<{ available: { currency: string; amount: number }[] }>("GET", "/balance");
+  return balance.available.find((b) => b.currency === CURRENCY)?.amount ?? 0;
 }
 
 export const createWebhookEndpoint = (url: string) =>

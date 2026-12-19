@@ -1,0 +1,131 @@
+import "server-only";
+import { SALE_HOLD_DAYS } from "./orders";
+import { GatewayError, createPayout, findPayout, getPayout, getPlatformBalance, type Payout } from "./monerails";
+import { paymentMode } from "./payments";
+import { prisma } from "./prisma";
+
+// Versement automatique de la commission SADO vers le compte marchand, une fois par semaine.
+// Le numéro est secret : lu dans MERCHANT_PHONE, jamais affiché, ni enregistré, ni journalisé.
+// On ne verse que le gain réel, frais du prestataire déduits : l'argent des vendeurs n'y entre jamais.
+
+const DAY = 24 * 60 * 60 * 1000;
+export const MIN_MERCHANT_PAYOUT = 1000;
+// Estimations prudentes, utilisées tant que les frais exacts ne sont pas connus.
+const COLLECTION_FEE = 0.07;
+const PAYOUT_FEE = 0.035;
+
+const OPERATORS: Record<string, string> = { ORANGE_MONEY: "Orange Money", MTN_MONEY: "MTN MoMo" };
+
+function merchantAccount() {
+  const phone = (process.env.MERCHANT_PHONE ?? "").replace(/\D/g, "");
+  const provider = process.env.MERCHANT_PROVIDER ?? "";
+  return /^2376\d{8}$/.test(phone) && Object.hasOwn(OPERATORS, provider) ? { phone, provider } : null;
+}
+
+// Pour l'administration : l'opérateur seulement, aucun chiffre du numéro.
+export function merchantLabel() {
+  const account = merchantAccount();
+  return account ? OPERATORS[account.provider] : null;
+}
+
+export async function merchantGain() {
+  const real = { test: false };
+  const counted = { in: ["PENDING", "CONFIRMED"] as ("PENDING" | "CONFIRMED")[] };
+  const [commission, fees, feesUnknown, outFees, outUnknown, ledger, sent, sentUnknown] = await Promise.all([
+    prisma.order.aggregate({ where: { ...real, status: "COMPLETED", paidAt: { lte: new Date(Date.now() - SALE_HOLD_DAYS * DAY) } }, _sum: { fees: true } }),
+    prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED" }, _sum: { fee: true } }),
+    prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED", fee: null }, _sum: { amount: true } }),
+    prisma.withdrawal.aggregate({ where: { ...real, status: counted }, _sum: { fee: true } }),
+    prisma.withdrawal.aggregate({ where: { ...real, status: counted, fee: null }, _sum: { amount: true } }),
+    prisma.transaction.aggregate({ where: { ...real, status: counted }, _sum: { amount: true } }),
+    prisma.merchantPayout.aggregate({ where: { status: counted }, _sum: { amount: true, fee: true } }),
+    prisma.merchantPayout.aggregate({ where: { status: counted, fee: null }, _sum: { amount: true } }),
+  ]);
+  const sum = (n: number | null) => n ?? 0;
+  const pendingOut = await prisma.withdrawal.aggregate({ where: { ...real, status: "PENDING" }, _sum: { amount: true } });
+  // Ce qui reste dû aux vendeurs, et les frais que SADO paiera pour le leur envoyer.
+  const owed = Math.max(0, sum(ledger._sum.amount));
+  const gain =
+    sum(commission._sum.fees) -
+    sum(fees._sum.fee) -
+    sum(feesUnknown._sum.amount) * COLLECTION_FEE -
+    sum(outFees._sum.fee) -
+    (sum(outUnknown._sum.amount) + owed) * PAYOUT_FEE -
+    sum(sent._sum.amount) -
+    sum(sent._sum.fee) -
+    sum(sentUnknown._sum.amount) * PAYOUT_FEE;
+  return { gain: Math.floor(gain), payable: Math.max(0, Math.floor(gain / (1 + PAYOUT_FEE))), owed: owed + sum(pendingOut._sum.amount) };
+}
+
+async function apply(id: string, amount: number, payout: Payout) {
+  if (payout.client_reference !== id || payout.amount !== amount || payout.currency !== "XAF" || !payout.livemode) {
+    throw new Error("Réponse incohérente du prestataire");
+  }
+  const status = payout.status === "succeeded" ? "CONFIRMED" : payout.status === "failed" ? "REJECTED" : "PENDING";
+  await prisma.merchantPayout.updateMany({
+    where: { id, status: "PENDING" },
+    data: {
+      externalId: payout.id,
+      fee: payout.fee,
+      status,
+      lastError: status === "REJECTED" ? "L'opérateur n'a pas pu effectuer le versement." : null,
+      processedAt: status === "PENDING" ? null : new Date(),
+    },
+  });
+}
+
+const ERRORS: Record<string, string> = {
+  operator_phone_mismatch: "Le numéro n'appartient pas à cet opérateur.",
+  recipient_invalid: "L'opérateur ne reconnaît pas ce numéro.",
+  phone_invalid: "Numéro invalide.",
+  balance_insufficient: "Solde Monerails insuffisant.",
+};
+
+// Envoie un versement ou relit son état. La référence unique empêche tout double envoi.
+async function processMerchantPayout(id: string) {
+  const account = merchantAccount();
+  const claimed = await prisma.merchantPayout.updateMany({
+    where: { id, status: "PENDING", OR: [{ lastTryAt: null }, { lastTryAt: { lt: new Date(Date.now() - 60_000) } }] },
+    data: { lastTryAt: new Date() },
+  });
+  if (claimed.count === 0) return;
+  const payout = await prisma.merchantPayout.findUniqueOrThrow({ where: { id } });
+  try {
+    const existing = payout.externalId ? await getPayout(payout.externalId) : await findPayout(id);
+    if (existing) return await apply(id, payout.amount, existing);
+    if (!account) return;
+    await apply(id, payout.amount, await createPayout({ reference: id, amount: payout.amount, provider: account.provider, phone: account.phone, name: "SADO", country: "CM", description: "Commission SADO" }));
+  } catch (error) {
+    const gateway = error instanceof GatewayError ? error : null;
+    // Seulement le code d'erreur : le message du prestataire pourrait citer le numéro.
+    const code = gateway?.code ?? "réponse incohérente";
+    console.error("Versement de la commission", id, code);
+    const refused = gateway?.refused && !payout.externalId;
+    await prisma.merchantPayout.updateMany({
+      where: { id, status: "PENDING" },
+      data: { lastError: ERRORS[code] ?? code, ...(refused ? { status: "REJECTED" as const, processedAt: new Date() } : {}) },
+    });
+  }
+}
+
+// Appelé par la tâche quotidienne.
+export async function payMerchant() {
+  if (paymentMode() !== "live") return;
+  const running = await prisma.merchantPayout.findMany({ where: { status: "PENDING" }, select: { id: true } });
+  for (const { id } of running) await processMerchantPayout(id);
+  if (!merchantAccount()) return;
+
+  const { payable, owed } = await merchantGain();
+  if (payable < MIN_MERCHANT_PAYOUT) return;
+  // Dernier garde-fou : après ce versement, tout l'argent dû aux vendeurs doit rester chez Monerails.
+  const balance = await getPlatformBalance().catch(() => null);
+  if (balance === null || balance - Math.ceil(payable * (1 + PAYOUT_FEE)) < owed) return;
+
+  const created = await prisma.$transaction(async (tx) => {
+    // Un seul versement à la fois, et au plus un par semaine.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(7235001)`;
+    const recent = await tx.merchantPayout.count({ where: { OR: [{ status: "PENDING" }, { createdAt: { gt: new Date(Date.now() - 6.5 * DAY) } }] } });
+    return recent ? null : tx.merchantPayout.create({ data: { amount: payable }, select: { id: true } });
+  });
+  if (created) await processMerchantPayout(created.id);
+}

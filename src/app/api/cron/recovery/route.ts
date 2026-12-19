@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { loadOrder, sendOrderWebhooks, sendRecoveryEmail } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
 import { ensureWebhook, syncPayment } from "@/lib/gateway";
+import { payMerchant } from "@/lib/merchant";
 import { prisma } from "@/lib/prisma";
 import { retryWithdrawals } from "@/lib/withdrawals";
 
@@ -31,6 +32,8 @@ export async function GET(request: Request) {
   const payments = await prisma.payment.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: BATCH, select: { id: true } });
   for (const { id } of payments) await syncPayment(id).catch((error) => console.error("Paiement", id, error));
   await retryWithdrawals({}, BATCH);
+  // Après les vendeurs : leur argent passe toujours en premier.
+  await payMerchant().catch((error) => console.error("Versement de la commission", error instanceof Error ? error.name : "erreur"));
 
   const stale = await prisma.order.findMany({
     where: { status: { in: ["PENDING", "AWAITING_PAYMENT"] }, createdAt: { lt: new Date(now - 12 * HOUR) }, payments: { none: { status: "PENDING" } } },
