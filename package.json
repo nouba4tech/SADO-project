@@ -17,6 +17,7 @@
     "bcryptjs": "^3.0.3",
     "lucide-react": "^1.91.0",
     "next": "16.5.1",
+    "nodemailer": "^10.6.7",
     "prisma": "^6.19.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -25,8 +26,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "4.3.3",
+    "@csstools/postcss-cascade-layers": "^6.0.2",
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
@@ -38,5 +41,13 @@
     "@vercel/cli-config": {
       "zod": "^4.6.7"
     }
-  }
+  },
+  "browserslist": [
+    "chrome 80",
+    "edge 80",
+    "firefox 78",
+    "safari 13",
+    "ios_saf 13",
+    "samsung 13"
+  ]
 }

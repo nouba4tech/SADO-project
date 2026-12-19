@@ -48,3 +48,11 @@ body {
 @utility card {
   @apply rounded-2xl border border-slate-200/80 bg-white;
 }
+
+/* Anciens téléphones sans "aspect-ratio" : sans hauteur, les images de couverture disparaîtraient. */
+@supports not (aspect-ratio: 1) {
+  .aspect-\[4\/3\] {
+    height: 0;
+    padding-top: 75%;
+  }
+}

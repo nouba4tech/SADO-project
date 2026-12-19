@@ -120,7 +120,11 @@ export function TwoFactorPanel({ method, remaining, emailAvailable }: { method: 
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-600">À chaque connexion, un code s&apos;ajoute à votre mot de passe. Même si quelqu&apos;un le devine, il ne peut pas entrer.</p>
+      <p className="text-sm text-slate-600">
+        {emailAvailable
+          ? "Un code vous est déjà envoyé par e-mail à chaque connexion. Allez plus loin : des codes de secours, un code aussi demandé avant les actions sensibles et, avec une application, une connexion sans attendre d'e-mail."
+          : "À chaque connexion, un code s'ajoute à votre mot de passe. Même si quelqu'un le devine, il ne peut pas entrer."}
+      </p>
       <FormError message={error} />
       <div className="flex flex-wrap gap-3">
         <button

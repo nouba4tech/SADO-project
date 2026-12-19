@@ -12,13 +12,13 @@ export function CodeField({ error, hint, autoFocus }: { error?: string; hint?: s
 
 const resendClass = "text-sm font-bold text-brand hover:underline";
 
-export function VerifyLoginForm({ next, byEmail }: { next: string | null; byEmail: boolean }) {
+export function VerifyLoginForm({ next, byEmail, recovery }: { next: string | null; byEmail: boolean; recovery: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(verifyLogin.bind(null, next), {});
   return (
     <div className="space-y-5">
       <form action={action} className="space-y-5" noValidate>
         <FormError message={state.error} />
-        <CodeField autoFocus error={state.fieldErrors?.code} hint="Plus accès ? Entrez un de vos codes de secours." />
+        <CodeField autoFocus error={state.fieldErrors?.code} hint={recovery ? "Plus accès ? Entrez un de vos codes de secours." : "Valable 10 minutes."} />
         <SubmitButton>Continuer</SubmitButton>
       </form>
       {byEmail && <ActionButton action={resendLoginCode} className={resendClass}>Renvoyer le code</ActionButton>}

@@ -1,10 +1,37 @@
 import "server-only";
+import { createTransport } from "nodemailer";
 
-// E-mails transactionnels via l'API Resend (https://resend.com).
-// Sans RESEND_API_KEY et EMAIL_FROM, rien n'est envoyé : le site marche quand même.
+// E-mails transactionnels, par l'un des deux moyens :
+// - Resend (https://resend.com) : RESEND_API_KEY et EMAIL_FROM, avec un domaine vérifié ;
+// - une boîte existante en SMTP, par exemple Gmail : SMTP_USER et SMTP_PASSWORD.
+// Sans aucun des deux, rien n'est envoyé et le code de connexion n'est pas exigé.
+
+const resendReady = () => Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+const smtpReady = () => Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD);
 
 export function emailConfigured() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM);
+  return resendReady() || smtpReady();
+}
+
+async function sendBySmtp(message: { to: string; subject: string; html: string; text: string; replyTo?: string }) {
+  const port = Number(process.env.SMTP_PORT || 465);
+  const transport = createTransport({
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port,
+    secure: port === 465,
+    // Jamais de mot de passe envoyé sur une connexion non chiffrée.
+    requireTLS: port !== 465,
+    // Google affiche le mot de passe d'application avec des espaces.
+    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD!.replace(/\s/g, "") },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
+  });
+  try {
+    await transport.sendMail({ from: process.env.EMAIL_FROM || `SADO <${process.env.SMTP_USER}>`, ...message });
+  } finally {
+    transport.close();
+  }
 }
 
 type Email = {
@@ -36,16 +63,23 @@ function render({ heading, lines, action, color = "#036BF0" }: Email) {
 // Renvoie false en cas d'échec : un e-mail ne doit jamais bloquer une vente.
 export async function sendEmail(email: Email): Promise<boolean> {
   if (!emailConfigured()) return false;
+  const subject = email.subject.replace(/[\r\n]+/g, " ");
+  const html = render(email);
+  const text = [email.heading, ...email.lines, ...(email.action ? [`${email.action.label} : ${email.action.url}`] : [])].join("\n\n");
   try {
+    if (!resendReady()) {
+      await sendBySmtp({ to: email.to, subject, html, text, replyTo: email.replyTo ?? undefined });
+      return true;
+    }
     const response = await fetch(`${process.env.RESEND_API_URL ?? "https://api.resend.com"}/emails`, {
       method: "POST",
       headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: process.env.EMAIL_FROM,
         to: [email.to],
-        subject: email.subject.replace(/[\r\n]+/g, " "),
-        html: render(email),
-        text: [email.heading, ...email.lines, ...(email.action ? [`${email.action.label} : ${email.action.url}`] : [])].join("\n\n"),
+        subject,
+        html,
+        text,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
       }),
       signal: AbortSignal.timeout(10_000),

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
-import { connection } from "next/server";
+import { headers } from "next/headers";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -18,10 +18,15 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Rendu à chaque requête : le jeton de sécurité des scripts (src/proxy.ts) est unique.
-  await connection();
+  // Jeton de sécurité des scripts, unique à chaque requête (src/proxy.ts).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="fr" className={`${jakarta.variable} h-full antialiased`}>
+      <head>
+        {/* Chargé avant tout le reste, pour les anciens téléphones. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/compat.js" nonce={nonce} suppressHydrationWarning />
+      </head>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>
   );

@@ -12,7 +12,7 @@ import { checkPassword, hashPassword, passwordProblem } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { TOO_MANY, allow, clearLimit } from "@/lib/rate-limit";
 import { logLogin } from "@/lib/security-events";
-import { createSession, deleteSession, readPendingLogin, startPendingLogin } from "@/lib/session";
+import { createSession, deleteSession, loginCodeMethod, readPendingLogin, startPendingLogin } from "@/lib/session";
 import { checkSecondFactor } from "@/lib/two-factor";
 
 const email = z.string().trim().toLowerCase().email("Adresse e-mail invalide.").max(160, "Adresse trop longue.");
@@ -79,9 +79,15 @@ export async function login(_: FormState, formData: FormData): Promise<FormState
   if (!(await checkPassword(parsed.data.password, user?.passwordHash)) || !user) return { error: "E-mail ou mot de passe incorrect.", values };
   await clearLimit("login", pair);
 
-  if (!user.twoFactor) return finishLogin(user, values.next);
+  // Le mot de passe ne suffit jamais : un code est toujours demandé ensuite.
+  const method = loginCodeMethod(user);
+  if (!method) return finishLogin(user, values.next);
+  if (method === "EMAIL") {
+    const error = await sendCode(user.id, "TWO_FACTOR", user.email);
+    // Avec la double authentification, un code de secours reste possible sans e-mail.
+    if (error && !user.twoFactor) return { error, values };
+  }
   await startPendingLogin(user);
-  if (user.twoFactor === "EMAIL") await sendCode(user.id, "TWO_FACTOR", user.email);
   const next = safeNext(values.next);
   redirect(`/login/verify${next ? `?next=${encodeURIComponent(next)}` : ""}`);
 }
@@ -92,12 +98,16 @@ export async function verifyLogin(next: string | null, _: FormState, formData: F
   if (!user) return { error: "Cette connexion a expiré. Recommencez depuis la page de connexion." };
   const error = await checkSecondFactor(user.id, String(formData.get("code") ?? ""));
   if (error) return { fieldErrors: { code: error } };
+  // Un code reçu par e-mail prouve aussi que l'adresse est la bonne.
+  if (!user.twoFactor && !user.emailVerifiedAt) {
+    return finishLogin(await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } }), next);
+  }
   return finishLogin(user, next);
 }
 
 export async function resendLoginCode(): Promise<FormState> {
   const user = await readPendingLogin();
-  if (user?.twoFactor !== "EMAIL") return { error: "Cette connexion a expiré." };
+  if (!user || loginCodeMethod(user) !== "EMAIL") return { error: "Cette connexion a expiré." };
   const error = await sendCode(user.id, "TWO_FACTOR", user.email);
   return error ? { error } : { success: "Nouveau code envoyé." };
 }

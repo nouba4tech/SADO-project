@@ -2,6 +2,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { clientInfo } from "./client-info";
+import { emailConfigured } from "./email";
 import { keyedHash, safeEqual, sha256 } from "./crypto";
 import { prisma } from "./prisma";
 
@@ -58,7 +59,14 @@ export async function revokeSessions(userId: string, keepId?: string) {
   return count;
 }
 
-// Entre le mot de passe et le code de double authentification : preuve signée, valable
+// Code exigé à chaque connexion, en plus du mot de passe : celui de l'application si
+// le compte en utilise une, sinon un code envoyé par e-mail. null uniquement tant que
+// SADO ne peut pas envoyer d'e-mails (sinon plus personne ne pourrait entrer).
+export function loginCodeMethod(user: { twoFactor: "APP" | "EMAIL" | null }) {
+  return user.twoFactor ?? (emailConfigured() ? "EMAIL" : null);
+}
+
+// Entre le mot de passe et le code de connexion : preuve signée, valable
 // 10 minutes, qui ne donne accès à rien et tombe si le mot de passe change.
 const pendingProof = (userId: string, expires: string, passwordHash: string) => keyedHash("2fa-pending", `${userId}:${expires}:${passwordHash}`);
 
@@ -71,5 +79,5 @@ export async function readPendingLogin() {
   const [userId, expires, proof] = ((await cookies()).get(PENDING_COOKIE)?.value ?? "").split(".");
   if (!userId || !expires || !proof || !(Number(expires) > Date.now())) return null;
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  return user?.twoFactor && safeEqual(proof, pendingProof(userId, expires, user.passwordHash)) ? user : null;
+  return user && loginCodeMethod(user) && safeEqual(proof, pendingProof(userId, expires, user.passwordHash)) ? user : null;
 }

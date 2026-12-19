@@ -22,7 +22,7 @@ const hash = (userId: string, purpose: CodePurpose, code: string) => keyedHash("
 // Renvoie un message d'erreur, ou null si le code est parti.
 export async function sendCode(userId: string, purpose: CodePurpose, email: string): Promise<string | null> {
   if (!emailConfigured()) return "L'envoi d'e-mails n'est pas encore activé sur SADO.";
-  if (!(await allow("code-send", `${userId}:${purpose}`, 5, 30 * 60))) return "Trop de codes demandés. Réessayez dans 30 minutes.";
+  if (!(await allow("code-send", `${userId}:${purpose}`, 10, 30 * 60))) return "Trop de codes demandés. Réessayez dans 30 minutes.";
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   const data = { codeHash: hash(userId, purpose, code), email, attempts: 0, expiresAt: new Date(Date.now() + MINUTES * 60_000) };
   await prisma.authCode.upsert({ where: { userId_purpose: { userId, purpose } }, create: { userId, purpose, ...data }, update: data });

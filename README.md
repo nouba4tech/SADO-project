@@ -25,8 +25,14 @@ payés par Mobile Money. SADO prélève 7 % sur chaque vente.
    commandes non payées en paniers abandonnés et relance les clients par e-mail.
 6. **E-mails** (facultatif mais conseillé) : créer un compte sur [resend.com](https://resend.com), vérifier votre
    domaine, puis ajouter `RESEND_API_KEY` et `EMAIL_FROM` (ex : `SADO <bonjour@votre-domaine.td>`). Sans cela, pas de
-   reçu par e-mail, de relance, de « mot de passe oublié », de code par e-mail ni d'alerte de sécurité. Dès que
-   les deux valeurs sont là, chaque compte doit confirmer son adresse avec un code à 6 chiffres.
+   reçu par e-mail, de relance, de « mot de passe oublié », de code par e-mail ni d'alerte de sécurité.
+
+   **Sans nom de domaine, avec Gmail** : activer la validation en deux étapes du compte Google, créer un
+   [mot de passe d'application](https://myaccount.google.com/apppasswords), puis ajouter `SMTP_USER` (l'adresse Gmail) et
+   `SMTP_PASSWORD` (le mot de passe d'application, jamais le mot de passe habituel).
+
+   Dès que l'un des deux moyens est configuré, un code à 6 chiffres est envoyé par e-mail et exigé **à chaque
+   connexion**. Si l'envoi tombe en panne, personne ne peut entrer : retirer ces variables lève l'exigence.
 7. **Déployer** : onglet **Deployments** → **Redeploy**. Le build crée les tables
    (`prisma migrate deploy`), puis compile le site.
 
@@ -78,6 +84,7 @@ Cela crée un fichier dans `prisma/migrations/`, à committer. Vercel l'applique
 ## Technique
 
 - Next.js 16 (App Router, Server Actions), React 19, Tailwind CSS 4
+- Anciens téléphones (Chrome 80, iOS 13) : `browserslist`, `postcss.config.mjs`, `postcss-defaults.cjs` et `public/compat.js`
 - Prisma + PostgreSQL (Neon)
 - Fichiers : Vercel Blob, envoyés directement depuis le navigateur (`src/app/api/upload/route.ts`
   délivre un jeton limité au produit du vendeur). Couverture : 5 Mo, fichiers : 500 Mo.
@@ -115,7 +122,7 @@ Le code propre au prestataire est dans `src/lib/monerails.ts` ; la logique est d
 
 ## Sécurité
 
-- **Connexion** : double authentification par application ou par e-mail, 10 codes de secours, tentatives limitées
+- **Connexion** : mot de passe puis code par e-mail, ou double authentification par application ou par e-mail, 10 codes de secours, tentatives limitées
   (`src/lib/rate-limit.ts`), mots de passe divulgués refusés, alerte e-mail sur nouvel appareil.
 - **Compte** (`/dashboard/account`) : appareils connectés, journal, export des données, suppression du compte.
 - **Actions sensibles** (retrait, numéro de retrait, e-mail, double authentification, commission) : le mot de passe est

@@ -34,7 +34,7 @@ export default async function AdminPage() {
   const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
   const services = [
     { label: "Paiements réels (Monerails)", ok: mode === "live", off: mode === "sandbox" ? "bac à sable" : "simulation" },
-    { label: "E-mails (Resend)", ok: emailConfigured(), off: "non configurés" },
+    { label: "E-mails et code à chaque connexion", ok: emailConfigured(), off: "non configurés" },
     { label: "Stockage de fichiers (Blob)", ok: Boolean(process.env.BLOB_READ_WRITE_TOKEN), off: "non configuré" },
     { label: "Relances automatiques", ok: Boolean(process.env.CRON_SECRET), off: "CRON_SECRET manquant" },
   ];
