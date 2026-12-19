@@ -16,7 +16,7 @@ const categories = [
 ];
 
 const creators = [
-  { name: "FADENE YVES Dorsey", photo: "/createurs/fadene-yves-dorsey.jpg" },
+  { name: "FADENE GONHI YVES DORSEY", photo: "/createurs/fadene-yves-dorsey.jpg" },
   { name: "Ing. NOUBASRA Samuel", photo: "/createurs/noubasra-samuel.jpg" },
 ];
 
