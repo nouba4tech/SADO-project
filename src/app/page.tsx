@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BadgePercent, BarChart3, BookOpen, Briefcase, Download, FileStack, GraduationCap, LayoutTemplate, Smartphone, Store, Wallet } from "lucide-react";
+import { HelpBubble } from "@/components/help-bubble";
 import { Logo } from "@/components/logo";
 import { LegalLinks } from "@/components/legal-links";
 import { getCurrentUser } from "@/lib/auth";
@@ -187,12 +188,13 @@ export default async function Home() {
       </main>
 
       <footer className="border-t border-slate-100">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 py-8 text-sm text-slate-500 sm:flex-row">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-6 pb-24 pt-8 text-sm text-slate-500 sm:flex-row">
           <Logo />
           <LegalLinks />
           <p>© {new Date().getFullYear()} SADO · Fait avec fierté au Tchad 🇹🇩</p>
         </div>
       </footer>
+      <HelpBubble />
     </div>
   );
 }

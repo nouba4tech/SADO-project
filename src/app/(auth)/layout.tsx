@@ -1,4 +1,5 @@
 import { CheckCircle2 } from "lucide-react";
+import { HelpBubble } from "@/components/help-bubble";
 import { Logo } from "@/components/logo";
 
 const points = [
@@ -40,6 +41,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         </div>
         <div className="mx-auto my-auto w-full max-w-md py-10">{children}</div>
       </section>
+      <HelpBubble />
     </main>
   );
 }
