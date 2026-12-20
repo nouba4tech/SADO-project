@@ -27,7 +27,7 @@ const steps = [
 ];
 
 const features = [
-  { title: "Airtel Money et Moov Money", icon: Smartphone },
+  { title: "Clients de tous les pays", icon: Smartphone },
   { title: "Livraison automatique", icon: Download },
   { title: "Retraits sur votre numéro", icon: Wallet },
   { title: "Boutique à votre nom", icon: Store },
@@ -36,7 +36,8 @@ const features = [
 ];
 
 const faqs = (commission: string) => [
-  { q: "Combien coûte SaDo ?", a: `La boutique est gratuite. SaDo prélève ${commission} sur chaque vente, sans abonnement. Les frais Mobile Money sont payés par le client.` },
+  { q: "Combien coûte SaDo ?", a: `La boutique est gratuite. SaDo prélève ${commission} sur chaque vente, sans abonnement. Les frais de paiement sont payés par le client.` },
+  { q: "D'où mes clients peuvent-ils payer ?", a: "Par Mobile Money dans 19 pays d'Afrique (Cameroun, RDC, Gabon, Guinée, Côte d'Ivoire, Sénégal...) et par carte bancaire dans le reste du monde." },
   { q: "Mes clients doivent-ils créer un compte ?", a: "Non. Ils paient et reçoivent leur produit." },
   { q: "Que puis-je vendre ?", a: "Tout produit numérique légal, et vos services." },
 ];

@@ -31,5 +31,5 @@ export const formatPercent = (percent: number) => `${String(percent).replace("."
 
 export async function commissionNote() {
   const percent = await getCommissionPercent();
-  return `Commission ${formatPercent(percent)} : sur ${formatFCFA(10_000)}, vous recevez ${formatFCFA(splitSale(10_000, percent).sellerAmount)}. Le client paie en plus les frais Mobile Money.`;
+  return `Commission ${formatPercent(percent)} : sur ${formatFCFA(10_000)}, vous recevez ${formatFCFA(splitSale(10_000, percent).sellerAmount)}. Le client paie en plus les frais de paiement.`;
 }

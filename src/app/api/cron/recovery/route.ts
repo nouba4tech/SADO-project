@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { loadOrder, sendOrderWebhooks, sendRecoveryEmail } from "@/lib/notifications";
 import { emailConfigured } from "@/lib/email";
 import { ensureWebhook, syncPayment } from "@/lib/gateway";
+import { getRates } from "@/lib/fx";
 import { payMerchant } from "@/lib/merchant";
 import { prisma } from "@/lib/prisma";
 import { retryWithdrawals } from "@/lib/withdrawals";
@@ -29,6 +30,7 @@ export async function GET(request: Request) {
   const now = Date.now();
 
   await ensureWebhook();
+  await getRates();
   const payments = await prisma.payment.findMany({ where: { status: "PENDING" }, orderBy: { createdAt: "asc" }, take: BATCH, select: { id: true } });
   for (const { id } of payments) await syncPayment(id).catch((error) => console.error("Paiement", id, error));
   await retryWithdrawals({}, BATCH);

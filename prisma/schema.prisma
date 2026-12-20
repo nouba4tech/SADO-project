@@ -346,10 +346,16 @@ model Payment {
   externalId String?       @unique
   status     PaymentStatus @default(PENDING)
   test       Boolean       @default(false)
+  // MONERAILS (Mobile Money) ou MONEROO (carte).
+  gateway    String        @default("MONERAILS")
+  country    String        @default("TD")
+  // Somme débitée à l'acheteur, frais compris : dans sa devise (unités entières) et en FCFA.
   amount     Int
+  currency   String        @default("XAF")
+  amountFcfa Int           @default(0)
   provider   String
   phone      String
-  // Frais du prestataire, connus une fois le paiement réussi.
+  // Frais du prestataire en FCFA, connus une fois le paiement réussi.
   fee        Int?
   // Ce que le client doit faire : valider sur son téléphone, saisir un code, suivre un lien.
   actionType String?

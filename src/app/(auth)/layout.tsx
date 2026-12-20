@@ -3,7 +3,7 @@ import { HelpBubble } from "@/components/help-bubble";
 import { Logo } from "@/components/logo";
 
 const points = [
-  "Airtel Money et Moov Money",
+  "Clients de tous les pays",
   "Livraison automatique",
   "Retraits sur votre numéro",
 ];

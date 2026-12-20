@@ -18,7 +18,7 @@ export default async function TermsPage() {
       intro={<>Ces conditions s&apos;appliquent aux vendeurs qui ouvrent une boutique sur SaDo, plateforme éditée par {name}. Créer un compte vaut acceptation.</>}
       sections={[
         { title: "Le service", body: [
-          "SaDo permet de créer une boutique en ligne, d'y vendre des produits numériques et des services, d'encaisser les paiements par Mobile Money et de livrer automatiquement les fichiers.",
+          "SaDo permet de créer une boutique en ligne, d'y vendre des produits numériques et des services, d'encaisser les paiements par Mobile Money ou carte bancaire et de livrer automatiquement les fichiers.",
           "Le vendeur est seul vendeur de ses produits. SaDo fournit l'outil, encaisse le paiement pour le compte du vendeur et lui reverse sa part.",
         ] },
         { title: "Le compte", body: [
@@ -27,7 +27,7 @@ export default async function TermsPage() {
         ] },
         { title: "Commission et retraits", body: [
           <>SaDo retient {formatPercent(percent)} du montant de chaque vente payante. Le taux applicable est celui en vigueur au moment de la commande. Toute hausse est annoncée avant de s&apos;appliquer aux ventes suivantes.</>,
-          "Les frais d'encaissement Mobile Money sont payés par le client, en plus du prix que vous fixez.",
+          "Les frais d'encaissement (Mobile Money ou carte) sont payés par le client, en plus du prix que vous fixez.",
           <>Le montant d&apos;une vente devient retirable {SALE_HOLD_DAYS} jours après le paiement. Le retrait minimum est de {formatFCFA(MIN_WITHDRAWAL)}, vers le numéro Mobile Money que vous avez enregistré. Vous êtes responsable de l&apos;exactitude de ce numéro.</>,
           "Avant tout retrait, vous devez faire vérifier votre identité (pièce valide et selfie en direct). Chaque retrait est confirmé par un code reçu par e-mail.",
           "Vous restez responsable de vos impôts, taxes et déclarations.",

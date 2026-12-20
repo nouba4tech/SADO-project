@@ -25,11 +25,12 @@ export default async function AdminPage() {
     prisma.withdrawal.aggregate({ where: { status: "CONFIRMED", ...countedSales() }, _sum: { fee: true } }),
     // Client débité deux fois pour la même commande : à rembourser.
     prisma.$queryRaw<{ reference: string; phone: string; amount: number }[]>`
-      SELECT o."reference", p."phone", p."amount" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
+      SELECT o."reference", p."phone", p."amountFcfa" AS "amount" FROM "Payment" p JOIN "Order" o ON o."id" = p."orderId"
       WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
   ]);
   const merchant = merchantLabel();
-  const [waiting, legal, gain, payouts, journal] = await Promise.all([
+  const [foreign, waiting, legal, gain, payouts, journal] = await Promise.all([
+    prisma.payment.groupBy({ by: ["gateway", "currency"], where: { status: "SUCCEEDED", test: false, OR: [{ currency: { not: "XAF" } }, { gateway: "MONEROO" }] }, _sum: { amount: true } }),
     prisma.kyc.count({ where: { status: "PENDING" } }),
     getLegalInfo(),
     merchantGain(),
@@ -39,6 +40,7 @@ export default async function AdminPage() {
   const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
   const services = [
     { label: "Paiements réels (Monerails)", ok: mode === "live", off: mode === "sandbox" ? "bac à sable" : "simulation" },
+    { label: "Cartes bancaires (Moneroo)", ok: mode === "live" && Boolean(process.env.MONEROO_SECRET_KEY), off: mode === "simulation" ? "simulation" : "clé manquante" },
     { label: "E-mails et code à chaque connexion", ok: emailConfigured(), off: "non configurés" },
     { label: "Stockage de fichiers (Blob)", ok: Boolean(process.env.BLOB_READ_WRITE_TOKEN), off: "non configuré" },
     { label: "Relances automatiques", ok: Boolean(process.env.CRON_SECRET), off: "CRON_SECRET manquant" },
@@ -76,6 +78,22 @@ export default async function AdminPage() {
             {duplicates.map((d, i) => (
               <li key={i}>
                 {d.reference} · {d.phone} · {formatFCFA(d.amount)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {foreign.length > 0 && (
+        <section className="card mt-6 p-5 text-sm">
+          <h2 className="font-bold">Reçu hors du solde principal</h2>
+          <p className="mt-1 text-slate-600">Les retraits partent de votre solde XAF chez Monerails : convertissez ces sommes pour l&apos;approvisionner.</p>
+          <ul className="mt-2 space-y-1">
+            {foreign.map((f) => (
+              <li key={f.gateway + f.currency}>
+                <strong>
+                  {formatNumber(f._sum.amount ?? 0)} {f.currency}
+                </strong>{" "}
+                · {f.gateway === "MONEROO" ? "Moneroo" : "Monerails"}
               </li>
             ))}
           </ul>

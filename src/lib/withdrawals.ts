@@ -4,8 +4,8 @@ import { after } from "next/server";
 import { appUrl } from "./app-url";
 import { sendEmail } from "./email";
 import { formatFCFA } from "./format";
-import { GatewayError, chadPhone, createPayout, findPayout, getPayout, type Payout } from "./monerails";
-import { paymentMode, payoutLabel } from "./payments";
+import { GatewayError, createPayout, findPayout, getPayout, type Payout } from "./monerails";
+import { mobilePhone, paymentMode, payoutLabel } from "./payments";
 import { prisma } from "./prisma";
 
 // Versement automatique des retraits aux vendeurs.
@@ -81,7 +81,7 @@ export async function processWithdrawal(id: string) {
   const expected = { reference, amount: w.amount, test: w.test };
   try {
     if (w.externalId) return await applyPayout(id, expected, await getPayout(w.externalId));
-    const phone = chadPhone(w.phone);
+    const phone = mobilePhone("TD", w.phone);
     if (!phone) {
       await settleWithdrawal(id, "REJECTED", "Le numéro de retrait n'est pas un numéro tchadien. Corrigez votre compte de retrait.");
       return;

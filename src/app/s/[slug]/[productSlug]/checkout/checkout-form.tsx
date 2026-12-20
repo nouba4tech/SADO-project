@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
-import { BadgePercent, Loader2, Lock, Smartphone, X } from "lucide-react";
+import { BadgePercent, CreditCard, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
-import { formatFCFA } from "@/lib/format";
-import { PAYMENT_METHODS, collectionFee, paymentMethodLabel } from "@/lib/payments";
+import { CountrySelect } from "@/components/country-select";
+import type { CountryOptions } from "@/lib/countries";
+import { formatFCFA, formatMoney } from "@/lib/format";
+import { CARD, dialCode, methodsFor, paymentMethodLabel, quote, type Rates } from "@/lib/payments";
 import { checkPromoCode, startCheckout, type CheckoutState } from "./actions";
 import { textOn } from "@/lib/storefront";
 
@@ -16,21 +18,38 @@ type Props = {
   minPrice: number | null;
   ctaLabel: string;
   color: string;
+  countries: CountryOptions;
+  defaultCountry: string;
+  rates: Rates;
+  card: boolean;
   source?: string;
   promo?: string;
 };
 
-const METHOD_STYLE: Record<string, { icon: typeof Smartphone; tone: string }> = {
-  AIRTEL_MONEY: { icon: Smartphone, tone: "bg-red-50 text-red-600" },
-  MOOV_MONEY: { icon: Smartphone, tone: "bg-sky-50 text-sky-600" },
+const METHOD_TONE: Record<string, string> = {
+  AIRTEL_MONEY: "bg-red-50 text-red-600",
+  MOOV_MONEY: "bg-sky-50 text-sky-600",
+  ORANGE_MONEY: "bg-orange-50 text-orange-600",
+  MTN_MONEY: "bg-yellow-50 text-yellow-700",
 };
 
-export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel, color, source, promo }: Props) {
+const prefix = (country: string) => (dialCode(country) ? `+${dialCode(country)} ` : "+");
+
+export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel, color, countries, defaultCountry, rates, card, source, promo }: Props) {
   const [state, action] = useActionState<CheckoutState, FormData>(startCheckout.bind(null, productId), {});
   const v = state.values ?? {};
   const errors = state.fieldErrors ?? {};
   const [amount, setAmount] = useState(v.amount ?? (pricingType === "PAY_WHAT_YOU_WANT" ? String(price || minPrice || "") : ""));
-  const [method, setMethod] = useState(v.paymentMethod ?? "AIRTEL_MONEY");
+  const [country, setCountry] = useState(v.country ?? defaultCountry);
+  const [phone, setPhone] = useState(v.phone ?? prefix(defaultCountry));
+  const [chosen, setMethod] = useState(v.paymentMethod ?? "");
+  const methods = methodsFor(country, rates, card);
+  const method = methods.find((m) => m.id === chosen)?.id ?? methods[0]?.id ?? "";
+  const changeCountry = (next: string) => {
+    // L'indicatif suit le pays, sauf si un numéro est déjà saisi.
+    if (phone.replace(/\D/g, "").length <= 4) setPhone(prefix(next));
+    setCountry(next);
+  };
 
   // Code promo : la réduction affichée est recalculée par le serveur à la commande.
   const [code, setCode] = useState(promo ?? "");
@@ -46,7 +65,8 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
 
   const due = pricingType === "FREE" ? 0 : pricingType === "FIXED" ? price - (applied?.discount ?? 0) : Number(amount.replace(/\D/g, "")) || 0;
   const needsPayment = due > 0;
-  const fee = collectionFee(due, method);
+  const charge = quote(due, country, method, rates);
+  const local = needsPayment && Boolean(method) && !["XAF", "XOF"].includes(charge.currency);
 
   return (
     <form key={JSON.stringify(state.values ?? null)} action={action} className="space-y-6" noValidate>
@@ -69,14 +89,15 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
           error={errors.email}
           hint="Votre lien d'accès au produit y sera associé."
         />
+        <CountrySelect countries={countries} value={country} onChange={changeCountry} error={errors.country} />
         <Field
-          label="Téléphone"
+          label={needsPayment && method && method !== CARD ? "Numéro Mobile Money" : "Téléphone"}
           name="phone"
           type="tel"
           required
           autoComplete="tel"
-          placeholder="+235 66 00 00 00"
-          defaultValue={v.phone ?? "+235 "}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
           error={errors.phone}
         />
       </section>
@@ -147,8 +168,9 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
         <section className="space-y-3">
           <h2 className="text-lg font-bold">Moyen de paiement</h2>
           <div className="space-y-2">
-            {PAYMENT_METHODS.map((m) => {
-              const style = METHOD_STYLE[m.id];
+            {methods.length === 0 && <p className="rounded-xl bg-sun-50 px-4 py-3 text-sm text-amber-800">Le paiement depuis ce pays n&apos;est pas encore disponible.</p>}
+            {methods.map((m) => {
+              const Icon = m.id === CARD ? CreditCard : Smartphone;
               const active = method === m.id;
               return (
                 <label
@@ -159,12 +181,12 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
                   style={active ? { ["--tw-ring-color" as string]: color } : undefined}
                 >
                   <input type="radio" name="paymentMethod" value={m.id} checked={active} onChange={() => setMethod(m.id)} className="sr-only" />
-                  <span className={`grid h-10 w-10 place-items-center rounded-xl ${style.tone}`}>
-                    <style.icon size={18} />
+                  <span className={`grid h-10 w-10 place-items-center rounded-xl ${METHOD_TONE[m.id] ?? "bg-brand-50 text-brand"}`}>
+                    <Icon size={18} />
                   </span>
                   <span className="flex-1">
                     <span className="block text-sm font-bold">{m.label}</span>
-                    <span className="block text-xs text-slate-500">{m.hint}</span>
+                    {m.id === CARD && <span className="block text-xs text-slate-500">Visa, Mastercard</span>}
                   </span>
                   <span
                     className={`h-5 w-5 rounded-full border-2 ${active ? "border-[6px]" : "border-slate-300"}`}
@@ -189,24 +211,25 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
                 <span>Réduction</span> <span>-{formatFCFA(applied.discount)}</span>
               </p>
             )}
-            {needsPayment && (
+            {needsPayment && method && (
               <p className="flex justify-between">
-                <span>Frais {paymentMethodLabel(method)}</span> <span>{formatFCFA(fee)}</span>
+                <span>Frais {paymentMethodLabel(method)}</span> <span>{formatFCFA(charge.fee)}</span>
               </p>
             )}
           </div>
         )}
         <div className="flex items-center justify-between text-base font-extrabold">
           <span>Total à payer</span>
-          <span>{due > 0 ? formatFCFA(due + fee) : "Gratuit"}</span>
+          <span>{due > 0 ? formatFCFA(method ? charge.fcfa : due) : "Gratuit"}</span>
         </div>
+        {local && <p className="mt-1 text-right text-sm font-semibold text-slate-600">soit {formatMoney(charge.amount, charge.currency)}</p>}
       </div>
 
       <SubmitButton
         className="flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold text-white transition hover:opacity-90 disabled:opacity-60"
         style={{ background: color, color: textOn(color) }}
       >
-        {needsPayment ? `Payer ${formatFCFA(due + fee)}` : ctaLabel === "Acheter" ? "Obtenir gratuitement" : ctaLabel}
+        {needsPayment ? `Payer ${method ? formatMoney(charge.amount, charge.currency) : formatFCFA(due)}` : ctaLabel === "Acheter" ? "Obtenir gratuitement" : ctaLabel}
       </SubmitButton>
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">

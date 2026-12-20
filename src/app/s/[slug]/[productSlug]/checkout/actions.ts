@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { clientInfo } from "@/lib/client-info";
@@ -8,11 +8,13 @@ import { formValues, phoneSchema } from "@/lib/forms";
 import { completeOrder, createOrder } from "@/lib/orders";
 import { canManageStore } from "@/lib/auth";
 import { startPayment } from "@/lib/gateway";
-import { PAYMENT_METHODS, canPayWithTestMoney, paymentMode } from "@/lib/payments";
+import { isCountry } from "@/lib/countries";
+import { getRates } from "@/lib/fx";
+import { CARD, canPayWithTestMoney, cardEnabled, methodsFor, mobilePhone, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { findPromotion } from "@/lib/promotions";
 import { TOO_MANY, allow } from "@/lib/rate-limit";
-import { SOURCE_COOKIE, countryFrom } from "@/lib/visits";
+import { SOURCE_COOKIE } from "@/lib/visits";
 
 export type CheckoutState = {
   error?: string;
@@ -86,8 +88,18 @@ export async function startCheckout(productId: string, _: CheckoutState, formDat
   }
   const due = amount - discount;
 
-  const method = PAYMENT_METHODS.find((m) => m.id === values.paymentMethod);
-  if (due > 0 && !method) fieldErrors.paymentMethod = "Choisissez un moyen de paiement.";
+  const country = values.country ?? "";
+  if (!isCountry(country)) fieldErrors.country = "Choisissez votre pays.";
+  const methods = due > 0 ? methodsFor(country, await getRates(), cardEnabled()) : [];
+  const method = methods.find((m) => m.id === values.paymentMethod);
+  if (due > 0 && !method && !fieldErrors.country) {
+    fieldErrors.paymentMethod = methods.length ? "Choisissez un moyen de paiement." : "Le paiement depuis ce pays n'est pas encore disponible.";
+  }
+  if (method && method.id !== CARD && customer.success) {
+    const phone = mobilePhone(country, customer.data.phone);
+    if (phone) customer.data.phone = `+${phone}`;
+    else fieldErrors.phone = "Ce numéro ne correspond pas au pays choisi.";
+  }
 
   if (!customer.success || Object.keys(fieldErrors).length > 0) return { fieldErrors, values };
 
@@ -105,7 +117,7 @@ export async function startCheckout(productId: string, _: CheckoutState, formDat
     amount,
     discount,
     promotionId,
-    customer: { ...customer.data, country: countryFrom(await headers()) ?? "TD" },
+    customer: { ...customer.data, country },
     paymentProvider: due > 0 ? method!.id : null,
     source,
   });
@@ -119,7 +131,8 @@ export async function startCheckout(productId: string, _: CheckoutState, formDat
   // numéro refusé, la page de paiement affiche l'erreur et permet de le corriger.
   const mode = paymentMode();
   if (mode === "live" || (mode === "sandbox" && canPayWithTestMoney(await canManageStore(product.storeId)))) {
-    await startPayment(order.id, { provider: method!.id, phone: customer.data.phone });
+    const { url } = await startPayment(order.id, { provider: method!.id, phone: customer.data.phone, country });
+    if (url) redirect(url); // page sécurisée de paiement par carte
   }
   redirect(`/pay/${order.accessToken}`);
 }

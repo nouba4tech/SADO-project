@@ -9,6 +9,7 @@ import { TrackVisit } from "@/components/track-visit";
 import { canManageStore } from "@/lib/auth";
 import { formatDate, formatFCFA, initials } from "@/lib/format";
 import { whatsappLink } from "@/lib/links";
+import { cardEnabled } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { accent, hasPixel, textOn } from "@/lib/storefront";
 import { movedOrNotFound } from "@/lib/store-moved";
@@ -162,7 +163,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
             <ul className="mt-6 space-y-3 rounded-2xl bg-slate-50 p-5 text-sm">
               <li className="flex items-center gap-3">
-                <Smartphone size={18} className="text-slate-500" /> Paiement par Airtel Money ou Moov Money
+                <Smartphone size={18} className="text-slate-500" /> Paiement par Mobile Money{cardEnabled() && " ou carte bancaire"}
               </li>
               {product.type === "DIGITAL" ? (
                 <li className="flex items-center gap-3">

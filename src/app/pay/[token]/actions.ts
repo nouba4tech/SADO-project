@@ -7,13 +7,14 @@ import { canManageStore } from "@/lib/auth";
 import type { FormState } from "@/lib/forms";
 import { startPayment, submitOtp, syncPayment } from "@/lib/gateway";
 import { completeOrder, failOrder } from "@/lib/orders";
-import { PAYMENT_METHODS, collectionFee, canPayWithTestMoney, paymentMode } from "@/lib/payments";
+import { getRates } from "@/lib/fx";
+import { canPayWithTestMoney, cardEnabled, methodsFor, paymentMode, quote } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 async function findOrder(token: string) {
   return prisma.order.findUnique({
     where: { accessToken: String(token) },
-    select: { id: true, status: true, storeId: true, total: true, paymentProvider: true, store: { select: { suspendedAt: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
+    select: { id: true, status: true, storeId: true, total: true, paymentProvider: true, customer: { select: { country: true } }, store: { select: { suspendedAt: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
   });
 }
 
@@ -37,12 +38,14 @@ export async function retryPayment(token: string, _: FormState, formData: FormDa
   if (mode === "simulation" || (mode === "sandbox" && !canPayWithTestMoney(await canManageStore(order.storeId)))) {
     return { error: "Le paiement en ligne n'est pas encore ouvert." };
   }
-  const provider = PAYMENT_METHODS.find((m) => m.id === formData.get("provider"))?.id;
-  const phone = String(formData.get("phone") ?? "");
-  if (!provider) return { values: { phone }, error: "Choisissez un opérateur." };
-  const result = await startPayment(order.id, { provider, phone });
+  const phone = String(formData.get("phone") ?? "").slice(0, 30);
+  const country = String(formData.get("country") ?? "");
+  const provider = methodsFor(country, await getRates(), cardEnabled()).find((m) => m.id === formData.get("provider"))?.id;
+  if (!provider) return { values: { phone, country }, error: "Choisissez un moyen de paiement." };
+  const result = await startPayment(order.id, { provider, phone, country });
+  if (result.url) redirect(result.url);
   revalidatePath(`/pay/${token}`);
-  return result.error ? { values: { phone, provider }, error: result.error } : {};
+  return result.error ? { values: { phone, provider, country }, error: result.error } : {};
 }
 
 export async function confirmOtp(token: string, _: FormState, formData: FormData): Promise<FormState> {
@@ -65,7 +68,7 @@ export async function simulatePayment(token: string, success: boolean) {
   }
 
   if (success) {
-    await completeOrder(order.id, `SIM-${randomBytes(4).toString("hex").toUpperCase()}`, { test: true, paid: order.total + collectionFee(order.total, order.paymentProvider) });
+    await completeOrder(order.id, `SIM-${randomBytes(4).toString("hex").toUpperCase()}`, { test: true, paid: quote(order.total, order.customer.country ?? "TD", order.paymentProvider, await getRates()).fcfa });
     revalidatePath(`/dashboard/${order.storeId}`, "layout");
     redirect(`/access/${token}`);
   }

@@ -15,8 +15,10 @@ export default async function SalesTermsPage() {
       sections={[
         { title: "Qui vend ?", body: ["Le produit est vendu par la boutique dont le nom figure sur la page. SaDo héberge la boutique, encaisse le paiement pour le vendeur et livre les fichiers."] },
         { title: "Prix et paiement", body: [
-          "Les prix sont en francs CFA (XAF). Les frais de l'opérateur Mobile Money s'ajoutent au prix ; leur montant et le total à payer sont affichés avant de valider.",
-          "Le paiement se fait par Airtel Money ou Moov Money : vous recevez une demande sur votre téléphone et la confirmez avec votre code secret. Ne donnez jamais ce code à quelqu'un, SaDo ne vous le demandera pas.",
+          "Les prix sont en francs CFA (XAF). Les frais de paiement s'ajoutent au prix ; leur montant et le total à payer sont affichés avant de valider.",
+          "Les moyens de paiement dépendent de votre pays. Hors zone franc CFA, la somme est débitée dans votre monnaie ou en dollars, au taux du jour, marge de change comprise dans les frais affichés.",
+          "Par carte bancaire, vous payez sur la page sécurisée de notre prestataire : SaDo ne voit jamais votre numéro de carte.",
+          "Par Mobile Money, vous recevez une demande sur votre téléphone et la confirmez avec votre code secret. Ne donnez jamais ce code à quelqu'un, SaDo ne vous le demandera pas.",
         ] },
         { title: "Livraison", body: [
           "Pour un produit numérique, la page d'accès s'ouvre dès que le paiement est confirmé. Gardez son adresse : elle est personnelle et vous permet de retrouver votre achat.",

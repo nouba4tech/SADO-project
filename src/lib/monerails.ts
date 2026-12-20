@@ -1,5 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { operatorCode } from "./payments";
 
 // Client de l'API Monerails (https://docs.monerails.com). C'est le seul fichier
 // propre au prestataire : pour en changer, il suffit de réécrire ces fonctions.
@@ -7,7 +8,10 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const COUNTRY = "TD";
 const CURRENCY = "XAF";
 
-const OPERATORS: Record<string, string> = { AIRTEL_MONEY: "AIRTEL", MOOV_MONEY: "MOOV", ORANGE_MONEY: "ORANGE", MTN_MONEY: "MTN" };
+// Devises envoyées en centièmes. Partout ailleurs dans SaDo, les montants sont en unités entières.
+const CENTS = ["CDF", "GMD", "TZS"];
+const minor = (currency: string) => (CENTS.includes(currency) ? 100 : 1);
+const whole = (c: Collection): Collection => ({ ...c, amount: c.amount / minor(c.currency), fee: c.fee === null ? null : c.fee / minor(c.currency) });
 
 export type Collection = {
   id: string;
@@ -76,37 +80,31 @@ async function call<T>(method: "GET" | "POST", path: string, body?: unknown, ide
   return data as T;
 }
 
-// "66 00 00 00" ou "+235 66 00 00 00" -> "23566000000" ; null si le numéro n'est pas tchadien.
-export function chadPhone(value: string) {
-  const digits = value.replace(/\D/g, "").replace(/^00/, "");
-  const full = digits.length === 8 ? `235${digits}` : digits;
-  return /^235\d{8}$/.test(full) ? full : null;
-}
-
-export const createCollection = (input: { reference: string; amount: number; provider: string; phone: string; customer: string; description: string }) =>
-  call<Collection>(
+export const createCollection = async (input: { reference: string; amount: number; currency: string; country: string; provider: string; phone: string; customer: string; description: string }) =>
+  whole(await call<Collection>(
     "POST",
     "/collections",
     {
-      amount: input.amount,
-      currency: CURRENCY,
-      country: COUNTRY,
+      amount: input.amount * minor(input.currency),
+      currency: input.currency,
+      country: input.country,
       phone: input.phone,
-      operator: OPERATORS[input.provider],
+      operator: operatorCode(input.provider),
       customer: { name: input.customer.slice(0, 80) },
       description: input.description.slice(0, 500),
       client_reference: input.reference,
     },
     input.reference,
-  );
+  ));
 
-export const getCollection = (id: string) => call<Collection>("GET", `/collections/${encodeURIComponent(id)}`);
+export const getCollection = async (id: string) => whole(await call<Collection>("GET", `/collections/${encodeURIComponent(id)}`));
 
-export const authorizeCollection = (id: string, otp: string) => call<Collection>("POST", `/collections/${encodeURIComponent(id)}/authorize`, { otp });
+export const authorizeCollection = async (id: string, otp: string) => whole(await call<Collection>("POST", `/collections/${encodeURIComponent(id)}/authorize`, { otp }));
 
 export async function findCollection(reference: string) {
   const list = await call<{ data: Collection[] }>("GET", `/collections?client_reference=${encodeURIComponent(reference)}`);
-  return list.data.find((c) => c.client_reference === reference) ?? null;
+  const found = list.data.find((c) => c.client_reference === reference);
+  return found ? whole(found) : null;
 }
 
 export const createPayout = (input: { reference: string; amount: number; provider: string; phone: string; name: string; country?: string; description?: string }) =>
@@ -116,7 +114,7 @@ export const createPayout = (input: { reference: string; amount: number; provide
     {
       amount: input.amount,
       currency: CURRENCY,
-      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: OPERATORS[input.provider], country: input.country ?? COUNTRY },
+      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: operatorCode(input.provider), country: input.country ?? COUNTRY },
       description: input.description ?? "Retrait SaDo",
       client_reference: input.reference,
     },

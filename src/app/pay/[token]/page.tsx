@@ -4,8 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, Clock, FlaskConical, Smartphone } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { canManageStore } from "@/lib/auth";
-import { formatFCFA } from "@/lib/format";
-import { canPayWithTestMoney, collectionFee, paymentMethodLabel, paymentMode } from "@/lib/payments";
+import { countryOptions } from "@/lib/countries";
+import { formatFCFA, formatMoney } from "@/lib/format";
+import { getRates } from "@/lib/fx";
+import { CARD, canPayWithTestMoney, cardEnabled, paymentMethodLabel, paymentMode, quote } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { PayButtons } from "./pay-buttons";
 import { PaymentPanel } from "./payment-panel";
@@ -19,7 +21,7 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
     include: {
       items: { select: { productName: true } },
       payments: { orderBy: { createdAt: "desc" }, take: 1 },
-      customer: { select: { firstName: true, phone: true } },
+      customer: { select: { firstName: true, phone: true, country: true } },
       store: { select: { name: true, slug: true, color: true, whatsapp: true } },
     },
   });
@@ -32,7 +34,13 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
   const gateway = mode !== "simulation" && canPay;
   const failed = order.status === "FAILED";
   // Paiement en cours : la somme réellement demandée. Sinon, celle de l'opérateur choisi.
-  const fee = payment?.status === "PENDING" ? payment.amount - order.total : collectionFee(order.total, payment?.provider ?? order.paymentProvider);
+  const method = payment?.provider ?? order.paymentProvider;
+  const country = payment?.country ?? order.customer.country ?? "TD";
+  const rates = await getRates();
+  const due =
+    payment?.status === "PENDING"
+      ? { fcfa: payment.amountFcfa, fee: payment.amountFcfa - order.total, amount: payment.amount, currency: payment.currency }
+      : quote(order.total, country, method, rates);
 
   return (
     <div className="min-h-screen bg-canvas px-4 py-10">
@@ -46,10 +54,10 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
             <p className="text-sm text-slate-500">
               {order.store.name} · commande {order.reference}
             </p>
-            <p className="mt-2 text-4xl font-extrabold tracking-tight">{formatFCFA(order.total + fee)}</p>
-            {fee > 0 && (
+            <p className="mt-2 text-4xl font-extrabold tracking-tight">{formatMoney(due.amount, due.currency)}</p>
+            {due.fee > 0 && (
               <p className="mt-1 text-sm text-slate-500">
-                {formatFCFA(order.total)} + {formatFCFA(fee)} de frais {paymentMethodLabel(payment?.provider ?? order.paymentProvider)}
+                {formatFCFA(order.total)} + {formatFCFA(due.fee)} de frais {paymentMethodLabel(method)}
               </p>
             )}
             <p className="mt-1 text-sm text-slate-500">{order.items.map((i) => i.productName).join(", ")}</p>
@@ -62,7 +70,7 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
             {mode !== "live" && (
               <div className="flex items-start gap-2 rounded-xl bg-sun-50 px-3 py-2.5 text-xs font-medium text-amber-800">
                 <FlaskConical size={14} className="mt-0.5 shrink-0" />
-                {mode === "sandbox" ? "Mode test : aucun argent n'est débité. Utilisez le numéro 235 00 00 00 01." : "Mode test : ce paiement est simulé, aucun argent n'est débité."}
+                {mode === "sandbox" ? "Mode test : aucun argent n'est débité. Utilisez un numéro de test (Tchad : 235 00 00 00 01)." : "Mode test : ce paiement est simulé, aucun argent n'est débité."}
               </div>
             )}
 
@@ -77,7 +85,13 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
               <div className="flex items-start gap-3 rounded-2xl bg-slate-50 p-4 text-sm">
                 <Smartphone size={20} className="mt-0.5 shrink-0 text-slate-500" />
                 <p>
-                  Paiement <strong>{paymentMethodLabel(order.paymentProvider)}</strong> avec le numéro <strong>{order.customer.phone}</strong>.
+                  Paiement <strong>{paymentMethodLabel(order.paymentProvider)}</strong>
+                  {order.paymentProvider !== CARD && (
+                    <>
+                      {" "}avec le numéro <strong>{order.customer.phone}</strong>
+                    </>
+                  )}
+                  .
                 </p>
               </div>
             )}
@@ -87,7 +101,11 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
                 token={token}
                 total={order.total}
                 color={order.store.color}
-                provider={payment?.provider ?? order.paymentProvider ?? "AIRTEL_MONEY"}
+                provider={method ?? ""}
+                country={country}
+                countries={countryOptions()}
+                rates={rates}
+                card={cardEnabled()}
                 phone={payment?.phone ?? order.customer.phone}
                 payment={
                   payment && {

@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, FlaskConical, Store } from "lucide-react";
 import { Pixel } from "@/components/pixel";
 import { priceLabel } from "@/components/product-ui";
 import { formatFCFA, initials } from "@/lib/format";
-import { paymentsAreLive } from "@/lib/payments";
+import { countryOptions, isCountry } from "@/lib/countries";
+import { getRates } from "@/lib/fx";
+import { cardEnabled, paymentsAreLive } from "@/lib/payments";
+import { countryFrom } from "@/lib/visits";
 import { prisma } from "@/lib/prisma";
 import { hasPixel, textOn } from "@/lib/storefront";
 import { movedOrNotFound } from "@/lib/store-moved";
@@ -22,6 +26,7 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
   });
   if (!product) return movedOrNotFound(slug, `/${productSlug}/checkout`);
   const { store } = product;
+  const detected = countryFrom(await headers()) ?? "";
 
   return (
     <div className="min-h-screen bg-canvas">
@@ -59,6 +64,10 @@ export default async function CheckoutPage({ params, searchParams }: PageProps<"
               minPrice={product.minPrice}
               ctaLabel={product.ctaLabel}
               color={store.color}
+              countries={countryOptions()}
+              defaultCountry={isCountry(detected) ? detected : "TD"}
+              rates={await getRates()}
+              card={cardEnabled()}
               promo={typeof sp.promo === "string" ? sp.promo.slice(0, 40) : undefined}
               source={typeof sp.src === "string" ? sp.src : undefined}
             />

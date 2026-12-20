@@ -7,6 +7,12 @@ export function formatFCFA(amount: number): string {
   return `${fcfa.format(amount)} FCFA`;
 }
 
+// Dans la devise de l'acheteur. Les deux francs CFA s'affichent de la même façon.
+export function formatMoney(amount: number, currency: string): string {
+  if (currency === "XAF" || currency === "XOF") return formatFCFA(amount);
+  return `${fcfa.format(amount)} ${currency === "USD" ? "$" : currency}`;
+}
+
 export function formatNumber(value: number): string {
   return fcfa.format(value);
 }
