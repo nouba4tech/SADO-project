@@ -74,8 +74,8 @@ export async function createOrder(input: NewOrder) {
 
 // Valide une commande payée. Idempotent : un second appel ne fait rien,
 // ce qui protège contre les doubles validations (double clic, webhook rejoué).
-// test : paiement simulé, dont l'argent est fictif.
-export async function completeOrder(orderId: string, paymentRef: string | null, { test = false } = {}) {
+// test : paiement simulé, dont l'argent est fictif. paid : somme débitée à l'acheteur, frais compris.
+export async function completeOrder(orderId: string, paymentRef: string | null, { test = false, paid = 0 } = {}) {
   const completed = await prisma.$transaction(async (tx) => {
     const updated = await tx.order.updateMany({
       where: { id: orderId, status: { in: ["PENDING", "AWAITING_PAYMENT", "FAILED", "ABANDONED"] } },
@@ -86,6 +86,9 @@ export async function completeOrder(orderId: string, paymentRef: string | null, 
     const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, include: { items: true } });
     if (order.promotionId) {
       await tx.promotion.update({ where: { id: order.promotionId }, data: { uses: { increment: 1 } } });
+    }
+    if (paid > order.total) {
+      await tx.order.update({ where: { id: orderId }, data: { paymentFee: paid - order.total } });
     }
     if (order.total > 0) {
       const availableAt = new Date(Date.now() + SALE_HOLD_DAYS * 24 * 60 * 60 * 1000);

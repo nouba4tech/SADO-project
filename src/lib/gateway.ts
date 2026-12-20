@@ -5,7 +5,7 @@ import { appUrl } from "./app-url";
 import { GatewayError, authorizeCollection, chadPhone, createCollection, createWebhookEndpoint, findCollection, getCollection, type Collection } from "./monerails";
 import { payMerchant } from "./merchant";
 import { completeOrder, failOrder } from "./orders";
-import { paymentMode } from "./payments";
+import { collectionFee, paymentMode } from "./payments";
 import { prisma } from "./prisma";
 import { retryWithdrawals } from "./withdrawals";
 
@@ -48,7 +48,7 @@ export async function startPayment(orderId: string, input: { provider: string; p
     // Empêche de bombarder un numéro de demandes de paiement.
     if (recentOrder >= 6 || recentPhone >= 6) return { error: "Trop d'essais. Patientez quelques minutes avant de recommencer." };
 
-    const payment = await tx.payment.create({ data: { orderId, amount: order.total, provider: input.provider, phone, test: mode === "sandbox" } });
+    const payment = await tx.payment.create({ data: { orderId, amount: order.total + collectionFee(order.total, input.provider), provider: input.provider, phone, test: mode === "sandbox" } });
     await tx.order.update({ where: { id: orderId }, data: { status: "AWAITING_PAYMENT", paymentProvider: input.provider } });
     return { payment };
   });
@@ -106,7 +106,7 @@ async function applyCollection(payment: Payment, collection: Collection) {
 
   if (collection.status === "succeeded") {
     // La commande d'abord : si l'écriture suivante échoue, une relecture refera les deux sans double crédit.
-    const completed = await completeOrder(payment.orderId, collection.id, { test: payment.test });
+    const completed = await completeOrder(payment.orderId, collection.id, { test: payment.test, paid: payment.amount });
     await prisma.payment.update({
       where: { id: payment.id },
       data: { status: "SUCCEEDED", externalId: collection.id, fee: collection.fee, actionType: null, error: null },

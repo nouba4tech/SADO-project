@@ -9,7 +9,7 @@ export default async function PrivacyPage() {
   return (
     <LegalPage
       title="Politique de confidentialité"
-      updated="19 décembre 2026"
+      updated="20 décembre 2026"
       intro={<>Cette page explique quelles données {companyName(info)} traite, pourquoi, et quels sont vos droits, notamment au titre de la loi tchadienne n° 007/PR/2015 sur la protection des données à caractère personnel.</>}
       sections={[
         { title: "Données des vendeurs", body: [

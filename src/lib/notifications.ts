@@ -54,7 +54,7 @@ export async function sendAccessEmail(order: LoadedOrder) {
     subject: `Votre achat : ${productNames(order)}`,
     heading: `Merci ${order.customer.firstName} !`,
     lines: [
-      `Votre commande ${order.reference} chez ${order.store.name} est confirmée${order.total > 0 ? ` (${formatFCFA(order.total)})` : ""}.`,
+      `Votre commande ${order.reference} chez ${order.store.name} est confirmée${order.total > 0 ? ` (${formatFCFA(order.total + order.paymentFee)})` : ""}.`,
       "Le bouton ci-dessous ouvre votre page d'accès. Gardez cet e-mail : le lien reste valable.",
     ],
     action: { label: "Accéder à mon achat", url: `${appUrl()}/access/${order.accessToken}` },

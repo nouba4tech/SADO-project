@@ -7,13 +7,13 @@ import { canManageStore } from "@/lib/auth";
 import type { FormState } from "@/lib/forms";
 import { startPayment, submitOtp, syncPayment } from "@/lib/gateway";
 import { completeOrder, failOrder } from "@/lib/orders";
-import { PAYMENT_METHODS, canPayWithTestMoney, paymentMode } from "@/lib/payments";
+import { PAYMENT_METHODS, collectionFee, canPayWithTestMoney, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 
 async function findOrder(token: string) {
   return prisma.order.findUnique({
     where: { accessToken: String(token) },
-    select: { id: true, status: true, storeId: true, store: { select: { suspendedAt: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
+    select: { id: true, status: true, storeId: true, total: true, paymentProvider: true, store: { select: { suspendedAt: true } }, payments: { orderBy: { createdAt: "desc" }, take: 1, select: { id: true, status: true } } },
   });
 }
 
@@ -65,7 +65,7 @@ export async function simulatePayment(token: string, success: boolean) {
   }
 
   if (success) {
-    await completeOrder(order.id, `SIM-${randomBytes(4).toString("hex").toUpperCase()}`, { test: true });
+    await completeOrder(order.id, `SIM-${randomBytes(4).toString("hex").toUpperCase()}`, { test: true, paid: order.total + collectionFee(order.total, order.paymentProvider) });
     revalidatePath(`/dashboard/${order.storeId}`, "layout");
     redirect(`/access/${token}`);
   }

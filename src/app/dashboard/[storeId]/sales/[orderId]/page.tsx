@@ -54,7 +54,8 @@ export default async function SalePage({ params }: PageProps<"/dashboard/[storeI
               <Row key={i.id} label={i.productName} value={formatFCFA(i.unitPrice)} />
             ))}
             {order.discount > 0 && <Row label={`Code promo${order.promotion ? ` ${order.promotion.code}` : ""}`} value={`-${formatFCFA(order.discount)}`} />}
-            <Row label="Payé par le client" value={formatFCFA(order.total)} />
+            <Row label="Payé par le client" value={formatFCFA(order.total + order.paymentFee)} />
+            {order.paymentFee > 0 && <Row label="Frais Mobile Money" value={`-${formatFCFA(order.paymentFee)}`} />}
             <Row label="Commission SaDo" value={`-${formatFCFA(order.fees)}`} />
             <Row label="Vous recevez" value={formatFCFA(order.sellerAmount)} strong />
           </dl>

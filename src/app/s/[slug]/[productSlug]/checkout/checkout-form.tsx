@@ -5,7 +5,7 @@ import { useActionState, useState, useTransition } from "react";
 import { BadgePercent, Loader2, Lock, Smartphone, X } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import { formatFCFA } from "@/lib/format";
-import { PAYMENT_METHODS } from "@/lib/payments";
+import { PAYMENT_METHODS, collectionFee, paymentMethodLabel } from "@/lib/payments";
 import { checkPromoCode, startCheckout, type CheckoutState } from "./actions";
 import { textOn } from "@/lib/storefront";
 
@@ -46,6 +46,7 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
 
   const due = pricingType === "FREE" ? 0 : pricingType === "FIXED" ? price - (applied?.discount ?? 0) : Number(amount.replace(/\D/g, "")) || 0;
   const needsPayment = due > 0;
+  const fee = collectionFee(due, method);
 
   return (
     <form key={JSON.stringify(state.values ?? null)} action={action} className="space-y-6" noValidate>
@@ -178,19 +179,26 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
       )}
 
       <div className="rounded-2xl bg-slate-50 p-4">
-        {applied && (
+        {(needsPayment || applied) && (
           <div className="mb-2 space-y-1 text-sm text-slate-600">
             <p className="flex justify-between">
-              <span>Prix</span> <span>{formatFCFA(price)}</span>
+              <span>Prix</span> <span>{formatFCFA(applied ? price : due)}</span>
             </p>
-            <p className="flex justify-between text-emerald-700">
-              <span>Réduction</span> <span>-{formatFCFA(applied.discount)}</span>
-            </p>
+            {applied && (
+              <p className="flex justify-between text-emerald-700">
+                <span>Réduction</span> <span>-{formatFCFA(applied.discount)}</span>
+              </p>
+            )}
+            {needsPayment && (
+              <p className="flex justify-between">
+                <span>Frais {paymentMethodLabel(method)}</span> <span>{formatFCFA(fee)}</span>
+              </p>
+            )}
           </div>
         )}
         <div className="flex items-center justify-between text-base font-extrabold">
           <span>Total à payer</span>
-          <span>{due > 0 ? formatFCFA(due) : "Gratuit"}</span>
+          <span>{due > 0 ? formatFCFA(due + fee) : "Gratuit"}</span>
         </div>
       </div>
 
@@ -198,7 +206,7 @@ export function CheckoutForm({ productId, pricingType, price, minPrice, ctaLabel
         className="flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold text-white transition hover:opacity-90 disabled:opacity-60"
         style={{ background: color, color: textOn(color) }}
       >
-        {needsPayment ? `Payer ${formatFCFA(due)}` : ctaLabel === "Acheter" ? "Obtenir gratuitement" : ctaLabel}
+        {needsPayment ? `Payer ${formatFCFA(due + fee)}` : ctaLabel === "Acheter" ? "Obtenir gratuitement" : ctaLabel}
       </SubmitButton>
 
       <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">

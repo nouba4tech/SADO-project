@@ -10,12 +10,12 @@ export default async function SalesTermsPage() {
   return (
     <LegalPage
       title="Conditions de vente"
-      updated="15 décembre 2026"
+      updated="20 décembre 2026"
       intro={<>Ces conditions s&apos;appliquent à tout achat dans une boutique hébergée par SaDo, plateforme éditée par {companyName(info)}.</>}
       sections={[
         { title: "Qui vend ?", body: ["Le produit est vendu par la boutique dont le nom figure sur la page. SaDo héberge la boutique, encaisse le paiement pour le vendeur et livre les fichiers."] },
         { title: "Prix et paiement", body: [
-          "Les prix sont en francs CFA (XAF). Le montant à payer est affiché avant de valider.",
+          "Les prix sont en francs CFA (XAF). Les frais de l'opérateur Mobile Money s'ajoutent au prix ; leur montant et le total à payer sont affichés avant de valider.",
           "Le paiement se fait par Airtel Money ou Moov Money : vous recevez une demande sur votre téléphone et la confirmez avec votre code secret. Ne donnez jamais ce code à quelqu'un, SaDo ne vous le demandera pas.",
         ] },
         { title: "Livraison", body: [

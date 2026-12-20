@@ -36,7 +36,7 @@ const features = [
 ];
 
 const faqs = (commission: string) => [
-  { q: "Combien coûte SaDo ?", a: `La boutique est gratuite. SaDo prélève ${commission} sur chaque vente, sans abonnement.` },
+  { q: "Combien coûte SaDo ?", a: `La boutique est gratuite. SaDo prélève ${commission} sur chaque vente, sans abonnement. Les frais Mobile Money sont payés par le client.` },
   { q: "Mes clients doivent-ils créer un compte ?", a: "Non. Ils paient et reçoivent leur produit." },
   { q: "Que puis-je vendre ?", a: "Tout produit numérique légal, et vos services." },
 ];

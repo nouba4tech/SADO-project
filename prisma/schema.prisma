@@ -305,6 +305,8 @@ model Order {
   discount        Int         @default(0)
   fees            Int         @default(0)
   total           Int
+  // Frais Mobile Money payés par l'acheteur en plus du total.
+  paymentFee      Int         @default(0)
   sellerAmount    Int
   currency        String      @default("XAF")
   promotionId     String?

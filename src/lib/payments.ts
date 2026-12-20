@@ -9,6 +9,17 @@ export const PAYMENT_METHODS = [
   { id: "MOOV_MONEY", label: "Moov Money", hint: "Paiement depuis votre compte Moov Money" },
 ] as const;
 
+// Frais d'encaissement de l'agrégateur (Monerails), payés par l'acheteur en plus du prix.
+// À mettre à jour si ses tarifs changent.
+const COLLECTION_RATES: Record<string, number> = { AIRTEL_MONEY: 0.07, MOOV_MONEY: 0.05 };
+
+// L'agrégateur prend son pourcentage sur tout ce qui est débité, frais compris :
+// on divise donc, pour qu'il reste exactement le prix du produit.
+export function collectionFee(total: number, provider: string | null | undefined) {
+  const rate = COLLECTION_RATES[provider ?? ""] ?? 0;
+  return total > 0 ? Math.ceil(total / (1 - rate)) - total : 0;
+}
+
 export type PaymentMethodId = (typeof PAYMENT_METHODS)[number]["id"];
 
 export function paymentMethodLabel(id: string | null | undefined) {

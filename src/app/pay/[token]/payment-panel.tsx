@@ -4,12 +4,14 @@ import { useActionState, useEffect, useState } from "react";
 import { AlertTriangle, ExternalLink, Loader2 } from "lucide-react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
-import { PAYMENT_METHODS, paymentMethodLabel } from "@/lib/payments";
+import { formatFCFA } from "@/lib/format";
+import { PAYMENT_METHODS, collectionFee, paymentMethodLabel } from "@/lib/payments";
 import { confirmOtp, refreshPayment, retryPayment } from "./actions";
 import { textOn } from "@/lib/storefront";
 
 type Props = {
   token: string;
+  total: number;
   color: string;
   provider: string;
   phone: string;
@@ -18,7 +20,7 @@ type Props = {
 
 const buttonClass = "flex w-full items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold text-white transition hover:opacity-90 disabled:opacity-60";
 
-export function PaymentPanel({ token, color, provider, phone, payment }: Props) {
+export function PaymentPanel({ token, total, color, provider, phone, payment }: Props) {
   const pending = payment?.pending ?? false;
   const [slow, setSlow] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -85,7 +87,7 @@ export function PaymentPanel({ token, color, provider, phone, payment }: Props) 
         </div>
       )}
 
-      {(!pending || slow) && <RetryForm token={token} color={color} provider={provider} phone={phone} again={payment !== null} />}
+      {(!pending || slow) && <RetryForm token={token} total={total} color={color} provider={provider} phone={phone} again={payment !== null} />}
     </div>
   );
 }
@@ -103,14 +105,15 @@ function OtpForm({ token, color, ussd }: { token: string; color: string; ussd: s
   );
 }
 
-function RetryForm({ token, color, provider, phone, again }: { token: string; color: string; provider: string; phone: string; again: boolean }) {
+function RetryForm({ token, total, color, provider, phone, again }: { token: string; total: number; color: string; provider: string; phone: string; again: boolean }) {
   const [state, action] = useActionState<FormState, FormData>(retryPayment.bind(null, token), {});
+  const [chosen, setChosen] = useState(provider);
   return (
     <form key={JSON.stringify(state.values ?? null)} action={action} className="space-y-4" noValidate>
       <FormError message={state.error} />
       <label className="label">
         Opérateur
-        <select name="provider" defaultValue={state.values?.provider ?? provider} className="field">
+        <select name="provider" value={chosen} onChange={(e) => setChosen(e.target.value)} className="field">
           {PAYMENT_METHODS.map((m) => (
             <option key={m.id} value={m.id}>
               {m.label}
@@ -120,7 +123,7 @@ function RetryForm({ token, color, provider, phone, again }: { token: string; co
       </label>
       <Field label="Numéro qui paie" name="phone" type="tel" required defaultValue={state.values?.phone ?? phone} />
       <SubmitButton className={buttonClass} style={{ background: color, color: textOn(color) }}>
-        {again ? "Réessayer" : "Payer"}
+        {again ? "Réessayer" : "Payer"} · {formatFCFA(total + collectionFee(total, chosen))}
       </SubmitButton>
     </form>
   );

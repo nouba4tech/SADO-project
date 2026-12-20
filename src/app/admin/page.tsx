@@ -18,7 +18,7 @@ export default async function AdminPage() {
   const [users, stores, sales, pending, percent, collected, paidOut, duplicates] = await Promise.all([
     prisma.user.count(),
     prisma.store.count(),
-    prisma.order.aggregate({ where: { status: "COMPLETED", ...countedSales() }, _count: true, _sum: { total: true, fees: true } }),
+    prisma.order.aggregate({ where: { status: "COMPLETED", ...countedSales() }, _count: true, _sum: { total: true, fees: true, paymentFee: true } }),
     prisma.withdrawal.aggregate({ where: { status: "PENDING", ...countedSales() }, _count: true, _sum: { amount: true } }),
     getCommissionPercent(),
     prisma.payment.aggregate({ where: { status: "SUCCEEDED", ...countedSales() }, _sum: { fee: true } }),
@@ -60,7 +60,7 @@ export default async function AdminPage() {
           ["Volume des ventes", formatFCFA(sales._sum.total ?? 0)],
           ["Commissions SaDo", formatFCFA(sales._sum.fees ?? 0)],
           ["Frais du prestataire", formatFCFA(gatewayFees)],
-          ["Marge nette SaDo", formatFCFA((sales._sum.fees ?? 0) - gatewayFees)],
+          ["Marge nette SaDo", formatFCFA((sales._sum.fees ?? 0) + (sales._sum.paymentFee ?? 0) - gatewayFees)],
           [`Retraits en cours (${pending._count})`, formatFCFA(pending._sum.amount ?? 0)],
         ].map(([label, value]) => (
           <div key={label} className="card p-5">

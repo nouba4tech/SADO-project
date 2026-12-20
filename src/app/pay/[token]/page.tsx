@@ -5,7 +5,7 @@ import { AlertTriangle, Clock, FlaskConical, Smartphone } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { canManageStore } from "@/lib/auth";
 import { formatFCFA } from "@/lib/format";
-import { canPayWithTestMoney, paymentMethodLabel, paymentMode } from "@/lib/payments";
+import { canPayWithTestMoney, collectionFee, paymentMethodLabel, paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { PayButtons } from "./pay-buttons";
 import { PaymentPanel } from "./payment-panel";
@@ -31,6 +31,8 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
   const payment = order.payments[0] ?? null;
   const gateway = mode !== "simulation" && canPay;
   const failed = order.status === "FAILED";
+  // Paiement en cours : la somme réellement demandée. Sinon, celle de l'opérateur choisi.
+  const fee = payment?.status === "PENDING" ? payment.amount - order.total : collectionFee(order.total, payment?.provider ?? order.paymentProvider);
 
   return (
     <div className="min-h-screen bg-canvas px-4 py-10">
@@ -44,7 +46,12 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
             <p className="text-sm text-slate-500">
               {order.store.name} · commande {order.reference}
             </p>
-            <p className="mt-2 text-4xl font-extrabold tracking-tight">{formatFCFA(order.total)}</p>
+            <p className="mt-2 text-4xl font-extrabold tracking-tight">{formatFCFA(order.total + fee)}</p>
+            {fee > 0 && (
+              <p className="mt-1 text-sm text-slate-500">
+                {formatFCFA(order.total)} + {formatFCFA(fee)} de frais {paymentMethodLabel(payment?.provider ?? order.paymentProvider)}
+              </p>
+            )}
             <p className="mt-1 text-sm text-slate-500">{order.items.map((i) => i.productName).join(", ")}</p>
             {order.discount > 0 && (
               <p className="mt-1 text-sm font-semibold text-emerald-600">Code promo : -{formatFCFA(order.discount)}</p>
@@ -78,6 +85,7 @@ export default async function PayPage({ params }: PageProps<"/pay/[token]">) {
             {gateway ? (
               <PaymentPanel
                 token={token}
+                total={order.total}
                 color={order.store.color}
                 provider={payment?.provider ?? order.paymentProvider ?? "AIRTEL_MONEY"}
                 phone={payment?.phone ?? order.customer.phone}

@@ -31,7 +31,7 @@ export async function merchantGain() {
   const real = { test: false };
   const counted = { in: ["PENDING", "CONFIRMED"] as ("PENDING" | "CONFIRMED")[] };
   const [commission, fees, feesUnknown, outFees, outUnknown, ledger, sent, sentUnknown] = await Promise.all([
-    prisma.order.aggregate({ where: { ...real, status: "COMPLETED" }, _sum: { fees: true } }),
+    prisma.order.aggregate({ where: { ...real, status: "COMPLETED" }, _sum: { fees: true, paymentFee: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED" }, _sum: { fee: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED", fee: null }, _sum: { amount: true } }),
     prisma.withdrawal.aggregate({ where: { ...real, status: counted }, _sum: { fee: true } }),
@@ -45,7 +45,8 @@ export async function merchantGain() {
   // Ce qui reste dû aux vendeurs, et les frais que SaDo paiera pour le leur envoyer.
   const owed = Math.max(0, sum(ledger._sum.amount));
   const gain =
-    sum(commission._sum.fees) -
+    sum(commission._sum.fees) +
+    sum(commission._sum.paymentFee) -
     sum(fees._sum.fee) -
     sum(feesUnknown._sum.amount) * COLLECTION_FEE -
     sum(outFees._sum.fee) -

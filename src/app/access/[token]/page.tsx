@@ -91,7 +91,7 @@ export default async function AccessPage({ params }: PageProps<"/access/[token]"
           </span>
           <h1 className="mt-4 text-3xl font-extrabold tracking-tight">Merci {order.customer.firstName} !</h1>
           <p className="mt-2 text-slate-600">
-            {order.total > 0 ? `Votre paiement de ${formatFCFA(order.total)} est confirmé.` : "Votre commande est confirmée."}
+            {order.total > 0 ? `Votre paiement de ${formatFCFA(order.total + order.paymentFee)} est confirmé.` : "Votre commande est confirmée."}
           </p>
           <p className="mt-1 text-sm text-slate-500">
             Commande {order.reference} · {order.paidAt ? formatDate(order.paidAt) : ""}
