@@ -3,6 +3,7 @@ import type { Payment } from "@prisma/client";
 import { after } from "next/server";
 import { appUrl } from "./app-url";
 import { GatewayError, authorizeCollection, chadPhone, createCollection, createWebhookEndpoint, findCollection, getCollection, type Collection } from "./monerails";
+import { payMerchant } from "./merchant";
 import { completeOrder, failOrder } from "./orders";
 import { paymentMode } from "./payments";
 import { prisma } from "./prisma";
@@ -110,8 +111,13 @@ async function applyCollection(payment: Payment, collection: Collection) {
       where: { id: payment.id },
       data: { status: "SUCCEEDED", externalId: collection.id, fee: collection.fee, actionType: null, error: null },
     });
-    // L'argent vient d'arriver : on relance les retraits qui attendaient des fonds.
-    if (completed) after(() => retryWithdrawals());
+    // L'argent vient d'arriver : la part de SaDo part tout de suite, puis les retraits qui attendaient des fonds.
+    if (completed) {
+      after(async () => {
+        await payMerchant().catch((error) => console.error("Versement de la commission", error instanceof Error ? error.name : "erreur"));
+        await retryWithdrawals();
+      });
+    }
     return;
   }
   if (collection.status === "failed" || collection.status === "expired") {

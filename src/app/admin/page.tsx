@@ -29,7 +29,8 @@ export default async function AdminPage() {
       WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
   ]);
   const merchant = merchantLabel();
-  const [legal, gain, payouts, journal] = await Promise.all([
+  const [waiting, legal, gain, payouts, journal] = await Promise.all([
+    prisma.kyc.count({ where: { status: "PENDING" } }),
     getLegalInfo(),
     merchantGain(),
     prisma.merchantPayout.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
@@ -80,6 +81,9 @@ export default async function AdminPage() {
           </ul>
         </section>
       )}
+      {waiting > 0 && (
+        <Link href="/admin/kyc" className="btn-primary mr-3 mt-4">Identités à vérifier : {waiting}</Link>
+      )}
       {pending._count > 0 && (
         <Link href="/admin/withdrawals?status=pending" className="btn-outline mt-4">Voir les retraits en cours</Link>
       )}
@@ -106,7 +110,7 @@ export default async function AdminPage() {
           <span className={`text-sm font-semibold ${merchant ? "text-emerald-700" : "text-amber-700"}`}>{merchant ? `${merchant} · numéro secret enregistré` : "Aucun numéro"}</span>
         </div>
         <p className="mt-1 text-sm text-slate-600">
-          Gain réel à verser : <strong className="text-ink">{formatFCFA(gain.payable)}</strong>, chaque semaine, frais déduits.
+          Gain réel à verser : <strong className="text-ink">{formatFCFA(gain.payable)}</strong>, le jour de la vente, frais déduits.
         </p>
         {payouts.length > 0 && (
           <ul className="mt-3 divide-y divide-slate-100 text-sm">

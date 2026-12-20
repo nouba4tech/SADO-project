@@ -19,7 +19,8 @@ export function safeEqual(a: string, b: string) {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-const encryptionKey = () => Buffer.from(hkdfSync("sha256", secret(), "", "sado-totp-v1", 32));
+const deriveKey = (scope: string) => Buffer.from(hkdfSync("sha256", secret(), "", scope, 32));
+const encryptionKey = () => deriveKey("sado-totp-v1");
 
 export function encrypt(plain: string) {
   const iv = randomBytes(12);
@@ -35,6 +36,25 @@ export function decrypt(value: string) {
     const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), raw.subarray(0, 12));
     decipher.setAuthTag(raw.subarray(12, 28));
     return Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+// Fichiers sensibles (pièces d'identité) : même méthode, avec une clé distincte.
+export function encryptBytes(plain: Uint8Array) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", deriveKey("sado-kyc-v1"), iv);
+  const data = Buffer.concat([cipher.update(plain), cipher.final()]);
+  return new Uint8Array(Buffer.concat([iv, cipher.getAuthTag(), data]));
+}
+
+export function decryptBytes(value: Uint8Array) {
+  try {
+    const raw = Buffer.from(value);
+    const decipher = createDecipheriv("aes-256-gcm", deriveKey("sado-kyc-v1"), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    return new Uint8Array(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]));
   } catch {
     return null;
   }

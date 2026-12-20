@@ -1,15 +1,14 @@
 import "server-only";
-import { SALE_HOLD_DAYS } from "./orders";
 import { GatewayError, createPayout, findPayout, getPayout, getPlatformBalance, type Payout } from "./monerails";
 import { paymentMode } from "./payments";
 import { prisma } from "./prisma";
 
-// Versement automatique de la commission SaDo vers le compte marchand, une fois par semaine.
+// Versement automatique de la commission SaDo vers le compte marchand, dès qu'une vente est payée.
 // Le numéro est secret : lu dans MERCHANT_PHONE, jamais affiché, ni enregistré, ni journalisé.
 // On ne verse que le gain réel, frais du prestataire déduits : l'argent des vendeurs n'y entre jamais.
 
 const DAY = 24 * 60 * 60 * 1000;
-export const MIN_MERCHANT_PAYOUT = 1000;
+export const MIN_MERCHANT_PAYOUT = 500;
 // Estimations prudentes, utilisées tant que les frais exacts ne sont pas connus.
 const COLLECTION_FEE = 0.07;
 const PAYOUT_FEE = 0.035;
@@ -32,7 +31,7 @@ export async function merchantGain() {
   const real = { test: false };
   const counted = { in: ["PENDING", "CONFIRMED"] as ("PENDING" | "CONFIRMED")[] };
   const [commission, fees, feesUnknown, outFees, outUnknown, ledger, sent, sentUnknown] = await Promise.all([
-    prisma.order.aggregate({ where: { ...real, status: "COMPLETED", paidAt: { lte: new Date(Date.now() - SALE_HOLD_DAYS * DAY) } }, _sum: { fees: true } }),
+    prisma.order.aggregate({ where: { ...real, status: "COMPLETED" }, _sum: { fees: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED" }, _sum: { fee: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED", fee: null }, _sum: { amount: true } }),
     prisma.withdrawal.aggregate({ where: { ...real, status: counted }, _sum: { fee: true } }),
@@ -108,7 +107,7 @@ async function processMerchantPayout(id: string) {
   }
 }
 
-// Appelé par la tâche quotidienne.
+// Appelé après chaque vente payée, et par la tâche quotidienne qui rattrape le reste.
 export async function payMerchant() {
   if (paymentMode() !== "live") return;
   const running = await prisma.merchantPayout.findMany({ where: { status: "PENDING" }, select: { id: true } });
@@ -122,10 +121,13 @@ export async function payMerchant() {
   if (balance === null || balance - Math.ceil(payable * (1 + PAYOUT_FEE)) < owed) return;
 
   const created = await prisma.$transaction(async (tx) => {
-    // Un seul versement à la fois, et au plus un par semaine.
+    // Un seul versement à la fois. Après un refus, on attend un jour avant de réessayer.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(7235001)`;
-    const recent = await tx.merchantPayout.count({ where: { OR: [{ status: "PENDING" }, { createdAt: { gt: new Date(Date.now() - 6.5 * DAY) } }] } });
-    return recent ? null : tx.merchantPayout.create({ data: { amount: payable }, select: { id: true } });
+    const recent = await tx.merchantPayout.count({ where: { OR: [{ status: "PENDING" }, { status: "REJECTED", createdAt: { gt: new Date(Date.now() - DAY) } }] } });
+    if (recent) return null;
+    // Recalculé sous le verrou : une autre vente a pu déjà emporter ce gain.
+    const { payable: amount } = await merchantGain();
+    return amount < MIN_MERCHANT_PAYOUT ? null : tx.merchantPayout.create({ data: { amount: Math.min(amount, payable) }, select: { id: true } });
   });
   if (created) await processMerchantPayout(created.id);
 }

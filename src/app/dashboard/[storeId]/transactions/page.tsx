@@ -16,12 +16,13 @@ export const metadata: Metadata = { title: "Transactions" };
 
 export default async function TransactionsPage({ params, searchParams }: PageProps<"/dashboard/[storeId]/transactions">) {
   const { storeId } = await params;
-  await requireStoreOwner(storeId);
+  const { user } = await requireStoreOwner(storeId);
   const page = pageNumber((await searchParams).page);
   // Rattrape un versement dont la confirmation ne serait pas arrivée.
   after(() => retryWithdrawals({ storeId }, 5));
 
-  const [balance, payout, count, rows] = await Promise.all([
+  const [kyc, balance, payout, count, rows] = await Promise.all([
+    prisma.kyc.findUnique({ where: { userId: user.id }, select: { status: true } }),
     getBalance(storeId),
     prisma.payoutMethod.findUnique({ where: { storeId } }),
     prisma.transaction.count({ where: { storeId } }),
@@ -68,7 +69,16 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
       <div className="mt-6 grid gap-6 md:grid-cols-2">
         <section className="card p-6">
           <h2 className="mb-4 text-lg font-bold">Retirer mes gains</h2>
-          {payout ? (
+          {kyc?.status !== "APPROVED" ? (
+            <div className="space-y-4 text-sm text-slate-600">
+              <p>{kyc?.status === "PENDING" ? "Vérification de votre identité en cours. Vous recevrez un e-mail." : "Vérifiez votre identité pour pouvoir retirer."}</p>
+              {kyc?.status !== "PENDING" && (
+                <Link href={`/dashboard/${storeId}/settings?tab=retrait`} className="btn-primary">
+                  Vérifier mon identité
+                </Link>
+              )}
+            </div>
+          ) : payout ? (
             <WithdrawForm storeId={storeId} min={formatFCFA(MIN_WITHDRAWAL)} />
           ) : (
             <p className="text-sm text-slate-500">Ajoutez d&apos;abord votre numéro.</p>

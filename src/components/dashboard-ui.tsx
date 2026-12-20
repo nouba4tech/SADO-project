@@ -38,7 +38,7 @@ export function EmptyState({ icon: Icon, title, text }: { icon: LucideIcon; titl
 
 export function FilterTabs({ tabs, active }: { tabs: { key: string; label: string; href: string; count?: number }[]; active: string }) {
   return (
-    <nav className="flex max-w-full gap-1 overflow-x-auto rounded-xl bg-slate-100 p-1">
+    <nav className="flex max-w-full gap-1 flex-wrap rounded-xl bg-slate-100 p-1">
       {tabs.map((t) => (
         <Link
           key={t.key}

@@ -91,6 +91,7 @@ model User {
   sessions        Session[]
   authCodes       AuthCode[]
   securityEvents  SecurityEvent[]
+  kyc             Kyc?
 }
 
 enum TwoFactorMethod {
@@ -117,6 +118,7 @@ model Session {
 }
 
 enum CodePurpose {
+  WITHDRAWAL
   VERIFY_EMAIL
   CHANGE_EMAIL
   TWO_FACTOR
@@ -514,4 +516,60 @@ model MerchantPayout {
   processedAt DateTime?
 
   @@index([createdAt])
+}
+
+enum KycStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum KycDocument {
+  PASSPORT
+  NATIONAL_ID
+  DRIVING_LICENCE
+}
+
+enum KycFileKind {
+  FRONT
+  BACK
+  SELFIE
+  GESTURE
+}
+
+// Vérification d'identité d'un vendeur, exigée avant tout retrait.
+model Kyc {
+  id          String      @id @default(cuid())
+  userId      String      @unique
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status      KycStatus   @default(PENDING)
+  document    KycDocument
+  country     String
+  fullName    String
+  birthDate   DateTime    @db.Date
+  expiresOn   DateTime    @db.Date
+  // Numéro de la pièce, chiffré ; l'empreinte sert à repérer un document déjà utilisé.
+  number      String
+  numberHash  String
+  // Geste demandé pour le selfie, différent à chaque envoi.
+  gesture     String
+  attempts    Int         @default(1)
+  reason      String?
+  submittedAt DateTime    @default(now())
+  reviewedAt  DateTime?
+  files       KycFile[]
+
+  @@index([status, submittedAt])
+  @@index([numberHash])
+}
+
+// Photos chiffrées. Jamais dans le stockage de fichiers, jamais d'adresse publique.
+model KycFile {
+  id    String      @id @default(cuid())
+  kycId String
+  kyc   Kyc         @relation(fields: [kycId], references: [id], onDelete: Cascade)
+  kind  KycFileKind
+  data  Bytes
+
+  @@unique([kycId, kind])
 }

@@ -61,7 +61,7 @@ export async function enableTwoFactor(method: "APP" | "EMAIL", _: RecoveryState,
   });
   await revokeSessions(user.id, sessionId);
   await logSecurity(user, "TWO_FACTOR_ENABLED", method === "APP" ? "Par application" : "Par e-mail");
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
   return { codes };
 }
 
@@ -69,7 +69,7 @@ export async function disableTwoFactor(): Promise<FormState> {
   const { user } = await requireFreshAuth(ACCOUNT);
   await prisma.user.update({ where: { id: user.id }, data: { twoFactor: null, totpSecret: null, totpLastStep: null, recoveryCodes: [] } });
   await logSecurity(user, "TWO_FACTOR_DISABLED");
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
   return {};
 }
 
@@ -79,7 +79,7 @@ export async function renewRecoveryCodes(): Promise<RecoveryState> {
   const { codes, hashes } = newRecoveryCodes(user.id);
   await prisma.user.update({ where: { id: user.id }, data: { recoveryCodes: hashes } });
   await logSecurity(user, "RECOVERY_RENEWED");
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
   return { codes };
 }
 
@@ -89,14 +89,14 @@ export async function closeSession(id: string) {
   const user = await requireUser();
   const { count } = await prisma.session.deleteMany({ where: { id: String(id), userId: user.id } });
   if (count) await logSecurity(user, "SESSIONS_CLOSED");
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
 }
 
 export async function closeOtherSessions() {
   const { user, sessionId } = await requireFreshAuth(ACCOUNT);
   await revokeSessions(user.id, sessionId);
   await logSecurity(user, "SESSIONS_CLOSED");
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
 }
 
 // ---------- Adresse e-mail ----------
@@ -127,7 +127,7 @@ export async function confirmEmailChange(_: FormState, formData: FormData): Prom
   await revokeSessions(user.id, sessionId);
   // L'alerte part à l'ancienne adresse.
   await logSecurity(user, "EMAIL_CHANGED", `${user.email} remplacée par ${email}`);
-  revalidatePath(ACCOUNT);
+  revalidatePath("/dashboard", "layout");
   return { success: "Adresse modifiée." };
 }
 
@@ -173,6 +173,7 @@ export async function deleteAccount(_: FormState, formData: FormData): Promise<F
         recoveryEmails: false, suspendedAt: new Date(), suspendedReason: "Compte supprimé par le vendeur",
       },
     });
+    await tx.kyc.deleteMany({ where: { userId: user.id } });
     await tx.session.deleteMany({ where: { userId: user.id } });
     await tx.authCode.deleteMany({ where: { userId: user.id } });
     await tx.securityEvent.deleteMany({ where: { userId: user.id } });

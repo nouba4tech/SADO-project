@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
 import { PAYOUT_PROVIDERS } from "@/lib/payments";
-import { requestWithdrawal, savePayoutMethod } from "./actions";
+import { requestWithdrawal, savePayoutMethod, type WithdrawState } from "./actions";
 
 export function PayoutForm({ storeId, provider, phone }: { storeId: string; provider?: string; phone?: string }) {
   const [state, action] = useActionState<FormState, FormData>(savePayoutMethod.bind(null, storeId), {});
@@ -37,7 +37,21 @@ export function PayoutForm({ storeId, provider, phone }: { storeId: string; prov
 }
 
 export function WithdrawForm({ storeId, min }: { storeId: string; min: string }) {
-  const [state, action] = useActionState<FormState, FormData>(requestWithdrawal.bind(null, storeId), {});
+  const [state, action, pending] = useActionState<WithdrawState, FormData>(requestWithdrawal.bind(null, storeId), {});
+  if (state.codeSent) {
+    return (
+      <form action={action} className="space-y-4" noValidate>
+        <FormError message={state.error} />
+        <p className="text-sm text-slate-600">
+          Code envoyé à <strong className="text-ink">{state.codeSent}</strong> pour retirer <strong className="text-ink">{state.values?.amount} FCFA</strong>.
+        </p>
+        <input type="hidden" name="amount" value={state.values?.amount ?? ""} />
+        <Field label="Code à 5 chiffres" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={5} autoFocus placeholder="12345" error={state.fieldErrors?.code} hint="Valable 10 minutes. Regardez aussi vos spams." />
+        <button name="intent" value="confirm" disabled={pending} className="btn-primary w-full">Confirmer le retrait</button>
+        <button name="intent" value="send" disabled={pending} className="text-sm font-bold text-brand hover:underline">Renvoyer un code</button>
+      </form>
+    );
+  }
   return (
     <form action={action} className="space-y-4" noValidate>
       <FormError message={state.error} />
@@ -50,7 +64,7 @@ export function WithdrawForm({ storeId, min }: { storeId: string; min: string })
         error={state.fieldErrors?.amount}
         hint={`Minimum ${min}.`}
       />
-      <SubmitButton className="btn-primary w-full">Demander le retrait</SubmitButton>
+      <SubmitButton className="btn-primary w-full">Recevoir mon code</SubmitButton>
       {state.success && <p className="text-sm font-semibold text-emerald-600">{state.success}</p>}
     </form>
   );

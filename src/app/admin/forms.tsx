@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import { Field, FormError, SubmitButton } from "@/components/form";
 import type { FormState } from "@/lib/forms";
 import { LEGAL_FIELDS, type LegalInfo } from "@/lib/legal-fields";
-import { saveCommission, saveLegal, suspendStore } from "./actions";
+import { rejectKyc, saveCommission, saveLegal, suspendStore } from "./actions";
 
 export function CommissionForm({ percent }: { percent: number }) {
   const [state, action] = useActionState<FormState, FormData>(saveCommission, {});
@@ -43,5 +43,16 @@ export function SuspendForm({ storeId }: { storeId: string }) {
         <SubmitButton className="btn-outline text-flame">Suspendre la boutique</SubmitButton>
       </form>
     </details>
+  );
+}
+
+export function RejectKycForm({ id }: { id: string }) {
+  const [state, action] = useActionState<FormState, FormData>(rejectKyc.bind(null, id), {});
+  return (
+    <form action={action} className="space-y-3 border-t border-slate-100 pt-5" noValidate>
+      <FormError message={state.error} />
+      <Field label="Motif du refus" name="reason" required maxLength={200} placeholder="Ex : photo floue, visage différent" error={state.fieldErrors?.reason} />
+      <SubmitButton className="btn-outline text-flame">Refuser</SubmitButton>
+    </form>
   );
 }

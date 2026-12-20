@@ -94,6 +94,7 @@ export async function GET(request: Request) {
   await prisma.authCode.deleteMany({ where: { expiresAt: expired } });
   await prisma.rateLimit.deleteMany({ where: { resetAt: expired } });
   await prisma.securityEvent.deleteMany({ where: { createdAt: daysAgo(365) } });
+  await prisma.kycFile.deleteMany({ where: { kyc: { status: "REJECTED", reviewedAt: daysAgo(30) } } });
   await prisma.pageView.deleteMany({ where: { createdAt: daysAgo(760) } });
   return NextResponse.json({ abandoned, emails });
 }

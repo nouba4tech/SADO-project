@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { appUrl } from "@/lib/app-url";
 import { requireAdmin, requireFreshAuth } from "@/lib/auth";
 import { getCommissionPercent, setCommissionPercent } from "@/lib/commission";
+import { sendEmail } from "@/lib/email";
 import { formValues, type FormState } from "@/lib/forms";
 import { LEGAL_FIELDS, saveLegalInfo, type LegalInfo } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
@@ -57,4 +60,40 @@ export async function restoreStore(storeId: string) {
   const store = await prisma.store.update({ where: { id: storeId }, data: { suspendedAt: null, suspendedReason: null }, select: { name: true } });
   await logSecurity(user, "ADMIN_RESTORE", store.name);
   revalidatePath("/admin/stores");
+}
+
+// ---------- Identité des vendeurs ----------
+
+async function tellSeller(email: string, approved: boolean, reason?: string) {
+  await sendEmail({
+    to: email,
+    subject: approved ? "Votre identité est vérifiée" : "Votre vérification d'identité est à refaire",
+    heading: approved ? "Votre identité est vérifiée" : "Vérification à refaire",
+    lines: approved ? ["Vous pouvez maintenant retirer vos gains."] : [`Motif : ${reason}`, "Envoyez de nouvelles photos depuis Paramètres, onglet Retrait."],
+    action: { label: "Ouvrir SaDo", url: `${appUrl()}/dashboard` },
+  });
+}
+
+export async function approveKyc(id: string): Promise<FormState> {
+  const user = await requireAdmin();
+  const updated = await prisma.kyc.updateMany({ where: { id, status: "PENDING" }, data: { status: "APPROVED", reviewedAt: new Date(), reason: null } });
+  if (updated.count === 0) return { error: "Ce dossier a déjà été traité." };
+  const kyc = await prisma.kyc.findUniqueOrThrow({ where: { id }, select: { fullName: true, user: { select: { email: true } } } });
+  await logSecurity(user, "ADMIN_KYC", `Validée : ${kyc.fullName}`);
+  after(() => tellSeller(kyc.user.email, true));
+  revalidatePath("/admin/kyc", "layout");
+  return { success: "Identité validée." };
+}
+
+export async function rejectKyc(id: string, _: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireAdmin();
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200);
+  if (reason.length < 3) return { fieldErrors: { reason: "Indiquez un motif : le vendeur le verra." } };
+  const updated = await prisma.kyc.updateMany({ where: { id, status: { not: "REJECTED" } }, data: { status: "REJECTED", reviewedAt: new Date(), reason } });
+  if (updated.count === 0) return { error: "Ce dossier a déjà été traité." };
+  const kyc = await prisma.kyc.findUniqueOrThrow({ where: { id }, select: { fullName: true, user: { select: { email: true } } } });
+  await logSecurity(user, "ADMIN_KYC", `Refusée : ${kyc.fullName} (${reason})`);
+  after(() => tellSeller(kyc.user.email, false, reason));
+  revalidatePath("/admin/kyc", "layout");
+  return {};
 }

@@ -10,6 +10,7 @@ export async function GET() {
       name: true, email: true, phone: true, createdAt: true, emailVerifiedAt: true, twoFactor: true,
       sessions: { select: { device: true, ip: true, createdAt: true, lastSeenAt: true } },
       securityEvents: { select: { type: true, detail: true, device: true, ip: true, createdAt: true } },
+      kyc: { select: { status: true, document: true, country: true, fullName: true, birthDate: true, expiresOn: true, submittedAt: true, reviewedAt: true } },
       memberships: { select: { createdAt: true, store: { select: { name: true } } } },
       stores: {
         select: {

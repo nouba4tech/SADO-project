@@ -28,6 +28,7 @@ export default async function TermsPage() {
         { title: "Commission et retraits", body: [
           <>SaDo retient {formatPercent(percent)} du montant de chaque vente payante. Le taux applicable est celui en vigueur au moment de la commande. Toute hausse est annoncée avant de s&apos;appliquer aux ventes suivantes.</>,
           <>Le montant d&apos;une vente devient retirable {SALE_HOLD_DAYS} jours après le paiement. Le retrait minimum est de {formatFCFA(MIN_WITHDRAWAL)}, vers le numéro Mobile Money que vous avez enregistré. Vous êtes responsable de l&apos;exactitude de ce numéro.</>,
+          "Avant tout retrait, vous devez faire vérifier votre identité (pièce valide et selfie en direct). Chaque retrait est confirmé par un code reçu par e-mail.",
           "Vous restez responsable de vos impôts, taxes et déclarations.",
         ] },
         { title: "Contenus interdits", body: [
