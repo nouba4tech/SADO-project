@@ -1,5 +1,5 @@
 import "server-only";
-import { MOBILE_COUNTRIES } from "./payments";
+import { MOBILE_COUNTRIES, PAYOUT_COUNTRIES } from "./payments";
 import { countryName } from "./visits";
 
 const ALL =
@@ -8,9 +8,13 @@ const ALL =
 export const isCountry = (code: string) => ALL.includes(code);
 
 // Pays à Mobile Money d'abord, puis le reste du monde, par ordre alphabétique.
+const named = (codes: string[]) => codes.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
 export function countryOptions() {
-  const named = (codes: string[]) => codes.map((code) => ({ code, name: countryName(code) })).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   return { mobile: named(MOBILE_COUNTRIES), others: named(ALL.filter((c) => !MOBILE_COUNTRIES.includes(c))) };
 }
+
+// Pays où un vendeur peut recevoir ses retraits.
+export const payoutCountries = (): CountryOptions => ({ mobile: named(PAYOUT_COUNTRIES), others: [] });
 
 export type CountryOptions = ReturnType<typeof countryOptions>;

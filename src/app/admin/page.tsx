@@ -6,7 +6,7 @@ import { getCommissionPercent } from "@/lib/commission";
 import { emailConfigured } from "@/lib/email";
 import { formatDateTime, formatFCFA, formatNumber } from "@/lib/format";
 import { getLegalInfo } from "@/lib/legal";
-import { merchantGain, merchantLabel } from "@/lib/merchant";
+import { merchantGain, merchantLabel, treasury } from "@/lib/merchant";
 import { eventLabel } from "@/lib/security-events";
 import { countedSales, paymentMode, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
@@ -29,14 +29,15 @@ export default async function AdminPage() {
       WHERE p."status" = 'SUCCEEDED' AND p."test" = false AND p."externalId" IS DISTINCT FROM o."paymentRef" LIMIT 20`,
   ]);
   const merchant = merchantLabel();
-  const [foreign, waiting, legal, gain, payouts, journal] = await Promise.all([
-    prisma.payment.groupBy({ by: ["gateway", "currency"], where: { status: "SUCCEEDED", test: false, OR: [{ currency: { not: "XAF" } }, { gateway: "MONEROO" }] }, _sum: { amount: true } }),
+  const [cards, waiting, legal, gain, payouts, journal] = await Promise.all([
+    prisma.payment.groupBy({ by: ["currency"], where: { status: "SUCCEEDED", test: false, gateway: "MONEROO" }, _sum: { amount: true } }),
     prisma.kyc.count({ where: { status: "PENDING" } }),
     getLegalInfo(),
     merchantGain(),
     prisma.merchantPayout.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.securityEvent.findMany({ where: { type: { startsWith: "ADMIN_" } }, orderBy: { createdAt: "desc" }, take: 10, include: { user: { select: { name: true } } } }),
   ]);
+  const funds = mode === "live" ? await treasury(gain.owed) : null;
   const gatewayFees = (collected._sum.fee ?? 0) + (paidOut._sum.fee ?? 0);
   const services = [
     { label: "Paiements réels (Monerails)", ok: mode === "live", off: mode === "sandbox" ? "bac à sable" : "simulation" },
@@ -83,17 +84,28 @@ export default async function AdminPage() {
           </ul>
         </section>
       )}
-      {foreign.length > 0 && (
+      {(funds || cards.length > 0) && (
         <section className="card mt-6 p-5 text-sm">
-          <h2 className="font-bold">Reçu hors du solde principal</h2>
-          <p className="mt-1 text-slate-600">Les retraits partent de votre solde XAF chez Monerails : convertissez ces sommes pour l&apos;approvisionner.</p>
-          <ul className="mt-2 space-y-1">
-            {foreign.map((f) => (
-              <li key={f.gateway + f.currency}>
+          <h2 className="font-bold">Trésorerie par devise</h2>
+          <p className="mt-1 text-slate-600">Chaque vendeur est payé avec l&apos;argent reçu dans sa devise. S&apos;il en manque, demandez la conversion à Monerails : les retraits repartent seuls.</p>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {funds
+              ?.filter((f) => f.local > 0 || f.due > 0)
+              .map((f) => (
+                <li key={f.currency} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+                  <strong>
+                    {formatNumber(f.local)} {f.currency}
+                  </strong>
+                  <span className="text-slate-600">dû aux vendeurs : {formatFCFA(f.due)}</span>
+                  <span className={f.missing > 0 ? "font-semibold text-flame" : "font-semibold text-emerald-700"}>{f.missing > 0 ? `manque ${formatFCFA(f.missing)}` : "suffisant"}</span>
+                </li>
+              ))}
+            {cards.map((c) => (
+              <li key={c.currency} className="py-2">
                 <strong>
-                  {formatNumber(f._sum.amount ?? 0)} {f.currency}
+                  {formatNumber(c._sum.amount ?? 0)} {c.currency}
                 </strong>{" "}
-                · {f.gateway === "MONEROO" ? "Moneroo" : "Monerails"}
+                reçus par carte (Moneroo), à transférer vers Monerails
               </li>
             ))}
           </ul>

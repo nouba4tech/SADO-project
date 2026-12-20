@@ -5,13 +5,10 @@ import { operatorCode } from "./payments";
 // Client de l'API Monerails (https://docs.monerails.com). C'est le seul fichier
 // propre au prestataire : pour en changer, il suffit de réécrire ces fonctions.
 
-const COUNTRY = "TD";
-const CURRENCY = "XAF";
-
 // Devises envoyées en centièmes. Partout ailleurs dans SaDo, les montants sont en unités entières.
 const CENTS = ["CDF", "GMD", "TZS"];
 const minor = (currency: string) => (CENTS.includes(currency) ? 100 : 1);
-const whole = (c: Collection): Collection => ({ ...c, amount: c.amount / minor(c.currency), fee: c.fee === null ? null : c.fee / minor(c.currency) });
+const whole = <T extends Collection | Payout>(c: T): T => ({ ...c, amount: c.amount / minor(c.currency), fee: c.fee === null ? null : c.fee / minor(c.currency) });
 
 export type Collection = {
   id: string;
@@ -107,31 +104,32 @@ export async function findCollection(reference: string) {
   return found ? whole(found) : null;
 }
 
-export const createPayout = (input: { reference: string; amount: number; provider: string; phone: string; name: string; country?: string; description?: string }) =>
-  call<Payout>(
+export const createPayout = async (input: { reference: string; amount: number; currency: string; country: string; provider: string; phone: string; name: string; description?: string }) =>
+  whole(await call<Payout>(
     "POST",
     "/payouts",
     {
-      amount: input.amount,
-      currency: CURRENCY,
-      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: operatorCode(input.provider), country: input.country ?? COUNTRY },
+      amount: input.amount * minor(input.currency),
+      currency: input.currency,
+      recipient: { type: "mobile_money", name: input.name.slice(0, 80), phone: input.phone, operator: operatorCode(input.provider), country: input.country },
       description: input.description ?? "Retrait SaDo",
       client_reference: input.reference,
     },
     input.reference,
-  );
+  ));
 
-export const getPayout = (id: string) => call<Payout>("GET", `/payouts/${encodeURIComponent(id)}`);
+export const getPayout = async (id: string) => whole(await call<Payout>("GET", `/payouts/${encodeURIComponent(id)}`));
 
 export async function findPayout(reference: string) {
   const list = await call<{ data: Payout[] }>("GET", `/payouts?client_reference=${encodeURIComponent(reference)}`);
-  return list.data.find((p) => p.client_reference === reference) ?? null;
+  const found = list.data.find((p) => p.client_reference === reference);
+  return found ? whole(found) : null;
 }
 
-// Argent disponible chez le prestataire, en FCFA.
-export async function getPlatformBalance() {
+// Argent disponible chez le prestataire, par devise, en unités entières.
+export async function getBalances(): Promise<Record<string, number>> {
   const balance = await call<{ available: { currency: string; amount: number }[] }>("GET", "/balance");
-  return balance.available.find((b) => b.currency === CURRENCY)?.amount ?? 0;
+  return Object.fromEntries(balance.available.map((b) => [b.currency, b.amount / minor(b.currency)]));
 }
 
 export const createWebhookEndpoint = (url: string) =>

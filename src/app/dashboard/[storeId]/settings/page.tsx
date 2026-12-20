@@ -4,6 +4,7 @@ import { Badge, FilterTabs, PageHeader } from "@/components/dashboard-ui";
 import { SharePanel } from "@/components/share";
 import { appUrl } from "@/lib/app-url";
 import { requireStoreOwner } from "@/lib/auth";
+import { payoutCountries } from "@/lib/countries";
 import { emailConfigured } from "@/lib/email";
 import { gestureFor } from "@/lib/kyc";
 import { prisma } from "@/lib/prisma";
@@ -119,7 +120,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
             <h2 className="text-lg font-bold">Compte de retrait</h2>
             <p className="mb-5 mt-1 text-sm text-slate-500">Le numéro Mobile Money qui reçoit vos gains.</p>
             <div className="max-w-md">
-              <PayoutForm storeId={storeId} provider={payout?.provider} phone={payout?.phone} />
+              <PayoutForm storeId={storeId} countries={payoutCountries()} country={payout?.country} provider={payout?.provider} phone={payout?.phone} />
             </div>
           </section>
         )}

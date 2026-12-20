@@ -5,8 +5,9 @@ import { Badge, EmptyState, PAGE_SIZE, PageHeader, Pagination, TestBadge, pageNu
 import { requireStoreOwner } from "@/lib/auth";
 import { MIN_WITHDRAWAL, getBalance } from "@/lib/balance";
 import { formatDate, formatDateTime, formatFCFA } from "@/lib/format";
+import { countryName } from "@/lib/visits";
 import { SALE_HOLD_DAYS } from "@/lib/orders";
-import { paymentsAreLive, payoutLabel } from "@/lib/payments";
+import { paymentMethodLabel, paymentsAreLive } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { after } from "next/server";
 import { retryWithdrawals } from "@/lib/withdrawals";
@@ -88,7 +89,7 @@ export default async function TransactionsPage({ params, searchParams }: PagePro
           <h2 className="mb-4 text-lg font-bold">Compte de retrait</h2>
           {payout ? (
             <p className="rounded-xl bg-slate-50 px-4 py-3 text-sm">
-              <span className="block font-bold">{payoutLabel(payout.provider)}</span>
+              <span className="block font-bold">{paymentMethodLabel(payout.provider)} · {countryName(payout.country)}</span>
               <span className="text-slate-600">{payout.phone}</span>
             </p>
           ) : (

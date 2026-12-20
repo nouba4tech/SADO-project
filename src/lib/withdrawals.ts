@@ -3,10 +3,11 @@ import type { Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { appUrl } from "./app-url";
 import { sendEmail } from "./email";
-import { formatFCFA } from "./format";
+import { formatFCFA, formatMoney } from "./format";
 import { GatewayError, createPayout, findPayout, getPayout, type Payout } from "./monerails";
-import { mobilePhone, paymentMode, payoutLabel } from "./payments";
+import { mobilePhone, paymentMethodLabel, paymentMode } from "./payments";
 import { prisma } from "./prisma";
+import { allow } from "./rate-limit";
 
 // Versement automatique des retraits aux vendeurs.
 
@@ -31,7 +32,7 @@ export async function settleWithdrawal(id: string, status: "CONFIRMED" | "REJECT
   });
   if (!withdrawal) return false;
 
-  const { store, amount, provider, phone, test } = withdrawal;
+  const { store, amount, provider, phone, test, sent, currency } = withdrawal;
   const paid = status === "CONFIRMED";
   after(() =>
     sendEmail({
@@ -39,7 +40,7 @@ export async function settleWithdrawal(id: string, status: "CONFIRMED" | "REJECT
       subject: `${test ? "[Test] " : ""}Retrait ${paid ? "versé" : "refusé"} : ${formatFCFA(amount)}`,
       heading: paid ? "Votre retrait est versé" : "Votre retrait n'a pas abouti",
       lines: paid
-        ? [`${formatFCFA(amount)} ont été envoyés vers ${payoutLabel(provider)} ${phone}.`]
+        ? [`${formatMoney(sent, currency)} ont été envoyés vers ${paymentMethodLabel(provider)} ${phone}.`]
         : [`Le montant de ${formatFCFA(amount)} est de nouveau disponible dans votre solde.`, note],
       action: { label: "Voir mes transactions", url: `${appUrl()}/dashboard/${store.id}/transactions` },
     }),
@@ -47,12 +48,33 @@ export async function settleWithdrawal(id: string, status: "CONFIRMED" | "REJECT
   return true;
 }
 
-async function applyPayout(id: string, expected: { reference: string; amount: number; test: boolean }, payout: Payout) {
-  if (payout.client_reference !== expected.reference || payout.amount !== expected.amount || payout.currency !== "XAF" || payout.livemode === expected.test) {
+// Plus assez d'argent dans une devise : les administrateurs sont prévenus, une fois par jour.
+async function alertTreasury(currency: string) {
+  if (!(await allow("treasury", currency, 1, 24 * 60 * 60))) return;
+  const [waiting, admins] = await Promise.all([
+    prisma.withdrawal.aggregate({ where: { status: "PENDING", currency }, _sum: { sent: true }, _count: true }),
+    prisma.user.findMany({ where: { role: "ADMIN" }, select: { email: true } }),
+  ]);
+  for (const { email } of admins) {
+    await sendEmail({
+      to: email,
+      subject: `Solde ${currency} à approvisionner`,
+      heading: "Des retraits attendent",
+      lines: [
+        `${waiting._count} retrait(s) pour ${formatMoney(waiting._sum.sent ?? 0, currency)} attendent : le solde ${currency} chez Monerails ne suffit pas.`,
+        "Demandez à Monerails de convertir une autre devise ou approvisionnez ce solde. Les retraits repartiront tout seuls.",
+      ],
+      action: { label: "Voir la trésorerie", url: `${appUrl()}/admin` },
+    });
+  }
+}
+
+async function applyPayout(id: string, expected: { reference: string; amount: number; sent: number; currency: string; test: boolean }, payout: Payout) {
+  if (payout.client_reference !== expected.reference || payout.amount !== expected.sent || payout.currency !== expected.currency || payout.livemode === expected.test) {
     throw new Error(`Réponse incohérente du prestataire pour le retrait ${id}`);
   }
   await prisma.withdrawal.updateMany({ where: { id, status: "PENDING" }, data: { externalId: payout.id, lastError: null } });
-  if (payout.status === "succeeded") await settleWithdrawal(id, "CONFIRMED", `Réf. ${payout.id.slice(0, 8)}`, payout.fee);
+  if (payout.status === "succeeded") await settleWithdrawal(id, "CONFIRMED", `Réf. ${payout.id.slice(0, 8)}`, payout.fee === null ? null : Math.round((payout.fee * expected.amount) / expected.sent));
   if (payout.status === "failed") await settleWithdrawal(id, "REJECTED", "L'opérateur n'a pas pu effectuer le versement. Vérifiez votre numéro, puis réessayez.");
 }
 
@@ -78,17 +100,17 @@ export async function processWithdrawal(id: string) {
   if (claimed.count === 0) return;
 
   const reference = `${w.id}-${w.attempt}`;
-  const expected = { reference, amount: w.amount, test: w.test };
+  const expected = { reference, amount: w.amount, sent: w.sent, currency: w.currency, test: w.test };
   try {
     if (w.externalId) return await applyPayout(id, expected, await getPayout(w.externalId));
-    const phone = mobilePhone("TD", w.phone);
+    const phone = mobilePhone(w.country, w.phone);
     if (!phone) {
-      await settleWithdrawal(id, "REJECTED", "Le numéro de retrait n'est pas un numéro tchadien. Corrigez votre compte de retrait.");
+      await settleWithdrawal(id, "REJECTED", "Le numéro ne correspond pas au pays du compte de retrait. Corrigez-le.");
       return;
     }
     // Déjà essayé sans réponse claire : on vérifie d'abord si le versement existe.
     const existing = w.lastTryAt ? await findPayout(reference) : null;
-    await applyPayout(id, expected, existing ?? (await createPayout({ reference, amount: w.amount, provider: w.provider, phone, name: w.store.owner.name })));
+    await applyPayout(id, expected, existing ?? (await createPayout({ reference, amount: w.sent, currency: w.currency, country: w.country, provider: w.provider, phone, name: w.store.owner.name })));
   } catch (error) {
     console.error("Versement", id, error);
     if (error instanceof GatewayError && error.refused && !w.externalId) {
@@ -98,6 +120,7 @@ export async function processWithdrawal(id: string) {
         return;
       }
       // Solde SaDo insuffisant, plafond, clé refusée... : nouvel essai plus tard, avec une nouvelle référence.
+      if (error.code === "balance_insufficient") after(() => alertTreasury(w.currency));
       await prisma.withdrawal.updateMany({ where: { id, status: "PENDING" }, data: { attempt: { increment: 1 }, lastError: `${error.code} : ${error.message}`.slice(0, 300) } });
       return;
     }

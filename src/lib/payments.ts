@@ -35,27 +35,29 @@ type MobileCountry = {
   // Frais d'encaissement de Monerails (https://monerails.com/fr/pricing), payés par l'acheteur.
   // Un seul taux, ou un par opérateur.
   rate: number | Partial<Record<OperatorId, number>>;
+  // Frais payés par SaDo pour verser l'argent à un vendeur. Absent : versements pas encore ouverts.
+  payout?: number;
   operators: OperatorId[];
 };
 
 // Pays où l'API de Monerails encaisse aujourd'hui (https://docs.monerails.com/coverage/).
 const MOBILE: Record<string, MobileCountry> = {
-  TD: { dial: "235", digits: [8, 8], currency: "XAF", rate: { AIRTEL_MONEY: 0.07, MOOV_MONEY: 0.05 }, operators: ["AIRTEL_MONEY", "MOOV_MONEY"] },
-  CM: { dial: "237", digits: [9, 9], currency: "XAF", rate: 0.015, operators: ["ORANGE_MONEY", "MTN_MONEY"] },
-  GA: { dial: "241", digits: [8, 8], currency: "XAF", rate: 0.035, operators: ["AIRTEL_MONEY", "MOOV_MONEY"] },
-  CG: { dial: "242", digits: [8, 9], currency: "XAF", rate: { MTN_MONEY: 0.045, AIRTEL_MONEY: 0.055 }, operators: ["MTN_MONEY", "AIRTEL_MONEY"] },
-  CF: { dial: "236", digits: [8, 8], currency: "XAF", rate: 0.055, operators: ["ORANGE_MONEY"] },
-  CD: { dial: "243", digits: [9, 9], currency: "CDF", rate: 0.05, operators: ["AIRTEL_MONEY", "ORANGE_MONEY", "MPESA", "AFRIMONEY"] },
-  CI: { dial: "225", digits: [10, 10], currency: "XOF", rate: 0.035, operators: ["ORANGE_MONEY", "MTN_MONEY", "MOOV_MONEY", "WAVE", "DJAMO"] },
-  SN: { dial: "221", digits: [9, 9], currency: "XOF", rate: 0.035, operators: ["ORANGE_MONEY", "WAVE", "FREE", "EMONEY"] },
-  BJ: { dial: "229", digits: [8, 10], currency: "XOF", rate: 0.035, operators: ["MTN_MONEY", "MOOV_MONEY", "CELTIIS", "CORIS"] },
-  TG: { dial: "228", digits: [8, 8], currency: "XOF", rate: 0.045, operators: ["TMONEY", "MOOV_MONEY"] },
-  BF: { dial: "226", digits: [8, 8], currency: "XOF", rate: 0.035, operators: ["ORANGE_MONEY", "MOOV_MONEY", "WAVE"] },
-  ML: { dial: "223", digits: [8, 8], currency: "XOF", rate: 0.04, operators: ["ORANGE_MONEY", "MOOV_MONEY"] },
-  NE: { dial: "227", digits: [8, 8], currency: "XOF", rate: 0.05, operators: ["AIRTEL_MONEY", "MOOV_MONEY", "AMANATA", "NITA", "ZAMANI"] },
-  GW: { dial: "245", digits: [9, 9], currency: "XOF", rate: 0.04, operators: ["ORANGE_MONEY"] },
-  GN: { dial: "224", digits: [9, 9], currency: "GNF", rate: 0.04, operators: ["ORANGE_MONEY", "MTN_MONEY"] },
-  GM: { dial: "220", digits: [7, 7], currency: "GMD", rate: 0.04, operators: ["AFRIMONEY"] },
+  TD: { dial: "235", digits: [8, 8], currency: "XAF", rate: { AIRTEL_MONEY: 0.07, MOOV_MONEY: 0.05 }, payout: 0.035, operators: ["AIRTEL_MONEY", "MOOV_MONEY"] },
+  CM: { dial: "237", digits: [9, 9], currency: "XAF", rate: 0.015, payout: 0.015, operators: ["ORANGE_MONEY", "MTN_MONEY"] },
+  GA: { dial: "241", digits: [8, 8], currency: "XAF", rate: 0.035, payout: 0.02, operators: ["AIRTEL_MONEY", "MOOV_MONEY"] },
+  CG: { dial: "242", digits: [8, 9], currency: "XAF", rate: { MTN_MONEY: 0.045, AIRTEL_MONEY: 0.055 }, payout: 0.03, operators: ["MTN_MONEY", "AIRTEL_MONEY"] },
+  CF: { dial: "236", digits: [8, 8], currency: "XAF", rate: 0.055, payout: 0.045, operators: ["ORANGE_MONEY"] },
+  CD: { dial: "243", digits: [9, 9], currency: "CDF", rate: 0.05, payout: 0.04, operators: ["AIRTEL_MONEY", "ORANGE_MONEY", "MPESA", "AFRIMONEY"] },
+  CI: { dial: "225", digits: [10, 10], currency: "XOF", rate: 0.035, payout: 0.035, operators: ["ORANGE_MONEY", "MTN_MONEY", "MOOV_MONEY", "WAVE", "DJAMO"] },
+  SN: { dial: "221", digits: [9, 9], currency: "XOF", rate: 0.035, payout: 0.035, operators: ["ORANGE_MONEY", "WAVE", "FREE", "EMONEY"] },
+  BJ: { dial: "229", digits: [8, 10], currency: "XOF", rate: 0.035, payout: 0.0275, operators: ["MTN_MONEY", "MOOV_MONEY", "CELTIIS", "CORIS"] },
+  TG: { dial: "228", digits: [8, 8], currency: "XOF", rate: 0.045, payout: 0.0275, operators: ["TMONEY", "MOOV_MONEY"] },
+  BF: { dial: "226", digits: [8, 8], currency: "XOF", rate: 0.035, payout: 0.035, operators: ["ORANGE_MONEY", "MOOV_MONEY", "WAVE"] },
+  ML: { dial: "223", digits: [8, 8], currency: "XOF", rate: 0.04, payout: 0.025, operators: ["ORANGE_MONEY", "MOOV_MONEY"] },
+  NE: { dial: "227", digits: [8, 8], currency: "XOF", rate: 0.05, payout: 0.045, operators: ["AIRTEL_MONEY", "MOOV_MONEY", "AMANATA", "NITA", "ZAMANI"] },
+  GW: { dial: "245", digits: [9, 9], currency: "XOF", rate: 0.04, payout: 0.03, operators: ["ORANGE_MONEY"] },
+  GN: { dial: "224", digits: [9, 9], currency: "GNF", rate: 0.04, payout: 0.03, operators: ["ORANGE_MONEY", "MTN_MONEY"] },
+  GM: { dial: "220", digits: [7, 7], currency: "GMD", rate: 0.04, payout: 0.03, operators: ["AFRIMONEY"] },
   UG: { dial: "256", digits: [9, 9], currency: "UGX", rate: 0.025, operators: ["MTN_MONEY", "AIRTEL_MONEY"] },
   TZ: { dial: "255", digits: [9, 9], currency: "TZS", rate: 0.025, operators: ["VODACOM", "AIRTEL_MONEY", "TIGO"] },
   RW: { dial: "250", digits: [9, 9], currency: "RWF", rate: 0.025, operators: ["MTN_MONEY", "AIRTEL_MONEY"] },
@@ -166,11 +168,15 @@ export function canPayWithTestMoney(isStoreTeam: boolean) {
 }
 
 // Comptes de retrait des vendeurs.
-export const PAYOUT_PROVIDERS = [
-  { id: "AIRTEL_MONEY", label: "Airtel Money" },
-  { id: "MOOV_MONEY", label: "Moov Money" },
-] as const;
+export const PAYOUT_COUNTRIES = MOBILE_COUNTRIES.filter((c) => MOBILE[c].payout);
+export const payoutOperators = (country: string) => (MOBILE[country]?.payout ? MOBILE[country].operators.map((id) => ({ id, label: paymentMethodLabel(id) })) : []);
+export const payoutFee = (country: string) => MOBILE[country]?.payout ?? 0.045;
+export const payoutCurrency = (country: string) => MOBILE[country]?.currency ?? "XAF";
 
-export function payoutLabel(id: string) {
-  return PAYOUT_PROVIDERS.find((p) => p.id === id)?.label ?? id;
+// Ce que le vendeur reçoit. En franc CFA, exactement ce qu'il retire ; ailleurs, au taux
+// du jour moins la marge de change. null : devise sans taux fiable aujourd'hui.
+export function payoutQuote(amount: number, country: string, rates: Rates) {
+  const currency = payoutCurrency(country);
+  if (isFcfa(currency)) return { sent: amount, currency };
+  return rates[currency] > 0 ? { sent: Math.floor(amount * (1 - EXCHANGE_MARGIN) * rates[currency]), currency } : null;
 }

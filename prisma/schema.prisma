@@ -405,7 +405,12 @@ model Withdrawal {
   id          String            @id @default(cuid())
   storeId     String
   store       Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  // En FCFA, retiré du solde du vendeur.
   amount      Int
+  country     String            @default("TD")
+  // Ce que le vendeur reçoit, dans sa devise (unités entières).
+  currency    String            @default("XAF")
+  sent        Int               @default(0)
   provider    String
   phone       String
   status      TransactionStatus @default(PENDING)
@@ -429,6 +434,7 @@ model PayoutMethod {
   id        String   @id @default(cuid())
   storeId   String   @unique
   store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  country   String   @default("TD")
   provider  String
   phone     String
   updatedAt DateTime @updatedAt

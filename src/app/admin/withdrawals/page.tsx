@@ -2,8 +2,8 @@ import { RefreshCw, Wallet } from "lucide-react";
 import { ActionButton } from "@/components/action-button";
 import { Badge, EmptyState, FilterTabs, PAGE_SIZE, PageHeader, Pagination, TestBadge, pageNumber } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
-import { formatDateTime, formatFCFA } from "@/lib/format";
-import { payoutLabel } from "@/lib/payments";
+import { formatDateTime, formatFCFA, formatMoney } from "@/lib/format";
+import { paymentMethodLabel } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { retryWithdrawal } from "../actions";
 
@@ -43,7 +43,8 @@ export default async function AdminWithdrawalsPage({ searchParams }: PageProps<"
             <li key={w.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
               <div className="min-w-0 flex-1 basis-64">
                 <p className="font-bold">
-                  {formatFCFA(w.amount)} · {payoutLabel(w.provider)} {w.phone}
+                  {formatFCFA(w.amount)}
+                  {w.sent !== w.amount && ` (${formatMoney(w.sent, w.currency)})`} · {paymentMethodLabel(w.provider)} {w.phone}
                 </p>
                 <p className="text-slate-500">
                   {w.store.name} · {w.store.owner.name} ({w.store.owner.email})

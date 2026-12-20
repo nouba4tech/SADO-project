@@ -1,6 +1,7 @@
 import "server-only";
-import { GatewayError, createPayout, findPayout, getPayout, getPlatformBalance, type Payout } from "./monerails";
-import { paymentMode } from "./payments";
+import { GatewayError, createPayout, findPayout, getBalances, getPayout, type Payout } from "./monerails";
+import { getRates } from "./fx";
+import { paymentMode, payoutCurrency, payoutFee } from "./payments";
 import { prisma } from "./prisma";
 
 // Versement automatique de la commission SaDo vers le compte marchand, dès qu'une vente est payée.
@@ -30,31 +31,59 @@ export function merchantLabel() {
 export async function merchantGain() {
   const real = { test: false };
   const counted = { in: ["PENDING", "CONFIRMED"] as ("PENDING" | "CONFIRMED")[] };
-  const [commission, fees, feesUnknown, outFees, outUnknown, ledger, sent, sentUnknown] = await Promise.all([
+  const [commission, fees, feesUnknown, outFees, outUnknown, ledger, methods, waiting, sent, sentUnknown] = await Promise.all([
     prisma.order.aggregate({ where: { ...real, status: "COMPLETED" }, _sum: { fees: true, paymentFee: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED" }, _sum: { fee: true } }),
     prisma.payment.aggregate({ where: { ...real, status: "SUCCEEDED", fee: null }, _sum: { amountFcfa: true } }),
     prisma.withdrawal.aggregate({ where: { ...real, status: counted }, _sum: { fee: true } }),
-    prisma.withdrawal.aggregate({ where: { ...real, status: counted, fee: null }, _sum: { amount: true } }),
-    prisma.transaction.aggregate({ where: { ...real, status: counted }, _sum: { amount: true } }),
+    prisma.withdrawal.groupBy({ by: ["country"], where: { ...real, status: counted, fee: null }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["storeId"], where: { ...real, status: counted }, _sum: { amount: true } }),
+    prisma.payoutMethod.findMany({ select: { storeId: true, country: true } }),
+    prisma.withdrawal.groupBy({ by: ["currency"], where: { ...real, status: "PENDING" }, _sum: { amount: true } }),
     prisma.merchantPayout.aggregate({ where: { status: counted }, _sum: { amount: true, fee: true } }),
     prisma.merchantPayout.aggregate({ where: { status: counted, fee: null }, _sum: { amount: true } }),
   ]);
   const sum = (n: number | null) => n ?? 0;
-  const pendingOut = await prisma.withdrawal.aggregate({ where: { ...real, status: "PENDING" }, _sum: { amount: true } });
-  // Ce qui reste dû aux vendeurs, et les frais que SaDo paiera pour le leur envoyer.
-  const owed = Math.max(0, sum(ledger._sum.amount));
+
+  // Ce qui reste dû aux vendeurs (en FCFA, par devise de versement), et les frais que SaDo
+  // paiera pour le leur envoyer.
+  const owed: Record<string, number> = {};
+  let payoutCost = 0;
+  const countries = new Map(methods.map((m) => [m.storeId, m.country]));
+  for (const { storeId, _sum } of ledger) {
+    const due = Math.max(0, sum(_sum.amount));
+    const country = countries.get(storeId) ?? "TD";
+    owed[payoutCurrency(country)] = (owed[payoutCurrency(country)] ?? 0) + due;
+    payoutCost += due * payoutFee(country);
+  }
+  for (const { country, _sum } of outUnknown) payoutCost += sum(_sum.amount) * payoutFee(country);
+  for (const { currency, _sum } of waiting) owed[currency] = (owed[currency] ?? 0) + sum(_sum.amount);
+
   const gain =
     sum(commission._sum.fees) +
     sum(commission._sum.paymentFee) -
     sum(fees._sum.fee) -
     sum(feesUnknown._sum.amountFcfa) * COLLECTION_FEE -
     sum(outFees._sum.fee) -
-    (sum(outUnknown._sum.amount) + owed) * PAYOUT_FEE -
+    payoutCost -
     sum(sent._sum.amount) -
     sum(sent._sum.fee) -
     sum(sentUnknown._sum.amount) * PAYOUT_FEE;
-  return { gain: Math.floor(gain), payable: Math.max(0, Math.floor(gain / (1 + PAYOUT_FEE))), owed: owed + sum(pendingOut._sum.amount) };
+  return { gain: Math.floor(gain), payable: Math.max(0, Math.floor(gain / (1 + PAYOUT_FEE))), owed };
+}
+
+// Par devise : ce qui est disponible, ce qui est dû aux vendeurs et ce qui manque, en FCFA.
+// null si Monerails ne répond pas.
+export async function treasury(owed: Record<string, number>) {
+  const [balances, rates] = await Promise.all([getBalances().catch(() => null), getRates()]);
+  if (!balances) return null;
+  return [...new Set(["XAF", ...Object.keys(balances), ...Object.keys(owed)])].map((currency) => {
+    const rate = currency === "XAF" || currency === "XOF" ? 1 : rates[currency];
+    const local = balances[currency] ?? 0;
+    const available = rate ? Math.floor(local / rate) : 0;
+    const due = owed[currency] ?? 0;
+    return { currency, local, available, due, missing: Math.max(0, due - available) };
+  });
 }
 
 async function apply(id: string, amount: number, payout: Payout) {
@@ -94,7 +123,7 @@ async function processMerchantPayout(id: string) {
     const existing = payout.externalId ? await getPayout(payout.externalId) : await findPayout(id);
     if (existing) return await apply(id, payout.amount, existing);
     if (!account) return;
-    await apply(id, payout.amount, await createPayout({ reference: id, amount: payout.amount, provider: account.provider, phone: account.phone, name: "SaDo", country: "CM", description: "Commission SaDo" }));
+    await apply(id, payout.amount, await createPayout({ reference: id, amount: payout.amount, currency: "XAF", provider: account.provider, phone: account.phone, name: "SaDo", country: "CM", description: "Commission SaDo" }));
   } catch (error) {
     const gateway = error instanceof GatewayError ? error : null;
     // Seulement le code d'erreur : le message du prestataire pourrait citer le numéro.
@@ -117,9 +146,13 @@ export async function payMerchant() {
 
   const { payable, owed } = await merchantGain();
   if (payable < MIN_MERCHANT_PAYOUT) return;
-  // Dernier garde-fou : après ce versement, tout l'argent dû aux vendeurs doit rester chez Monerails.
-  const balance = await getPlatformBalance().catch(() => null);
-  if (balance === null || balance - Math.ceil(payable * (1 + PAYOUT_FEE)) < owed) return;
+  // Dernier garde-fou : après ce versement, tout l'argent dû aux vendeurs doit rester chez
+  // Monerails, y compris de quoi couvrir ce qui manque dans les autres devises.
+  const funds = await treasury(owed);
+  if (!funds) return;
+  const xaf = funds.find((f) => f.currency === "XAF")!;
+  const elsewhere = funds.reduce((total, f) => total + (f.currency === "XAF" ? 0 : f.missing), 0);
+  if (xaf.available - Math.ceil(payable * (1 + PAYOUT_FEE)) < xaf.due + elsewhere) return;
 
   const created = await prisma.$transaction(async (tx) => {
     // Un seul versement à la fois. Après un refus, on attend un jour avant de réessayer.

@@ -14,7 +14,7 @@ export function CountrySelect({ countries, value, onChange, error }: { countries
       </span>
       <select name="country" value={value} onChange={(e) => onChange(e.target.value)} autoComplete="country" className="field">
         <optgroup label="Mobile Money">{options(countries.mobile)}</optgroup>
-        <optgroup label="Reste du monde">{options(countries.others)}</optgroup>
+        {countries.others.length > 0 && <optgroup label="Reste du monde">{options(countries.others)}</optgroup>}
       </select>
       {error && <span className="mt-1.5 block text-xs font-medium text-flame">{error}</span>}
     </label>

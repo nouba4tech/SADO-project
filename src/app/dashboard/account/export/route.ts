@@ -15,7 +15,7 @@ export async function GET() {
       stores: {
         select: {
           name: true, slug: true, description: true, contactEmail: true, contactPhone: true, whatsapp: true, facebook: true, instagram: true, tiktok: true, linkedin: true, createdAt: true,
-          payoutMethod: { select: { provider: true, phone: true } },
+          payoutMethod: { select: { country: true, provider: true, phone: true } },
           products: { select: { name: true, description: true, price: true, status: true, createdAt: true } },
           transactions: { select: { type: true, status: true, amount: true, description: true, createdAt: true } },
         },
