@@ -4,7 +4,7 @@ import { z } from "zod";
 import { appUrl } from "@/lib/app-url";
 import { getCurrentUser, needsEmailCheck } from "@/lib/auth";
 import { encrypt, encryptBytes } from "@/lib/crypto";
-import { sendEmail } from "@/lib/email";
+import { notifyAdmins } from "@/lib/admins";
 import { gestureFor, numberHash } from "@/lib/kyc";
 import { KYC_DOCUMENTS, KYC_FILES, KYC_MAX_BYTES, kycDocument } from "@/lib/kyc-fields";
 import { prisma } from "@/lib/prisma";
@@ -74,11 +74,13 @@ export async function POST(request: Request) {
     return fail("Votre dossier est déjà en cours d'examen.", 409);
   }
   await logSecurity(user, "KYC_SENT");
-  after(async () => {
-    const admins = await prisma.user.findMany({ where: { role: "ADMIN" }, select: { email: true } });
-    for (const { email } of admins) {
-      await sendEmail({ to: email, subject: "Identité à vérifier", heading: "Un vendeur attend votre vérification", lines: ["Comparez la pièce d'identité et les selfies, puis validez ou refusez le dossier."], action: { label: "Voir le dossier", url: `${appUrl()}/admin/kyc` } });
-    }
-  });
+  after(() =>
+    notifyAdmins({
+      subject: "Identité à vérifier",
+      heading: "Un vendeur attend votre vérification",
+      lines: [`${user.name} (${user.email}) a envoyé son dossier.`, "Comparez la pièce d'identité et les selfies, puis validez ou refusez le dossier."],
+      action: { label: "Voir le dossier", url: `${appUrl()}/admin/kyc` },
+    }),
+  );
   return NextResponse.json({ ok: true });
 }

@@ -23,7 +23,7 @@ export default async function StoresPage() {
     orderBy: { createdAt: "asc" },
     include: { _count: { select: { products: { where: { status: "PUBLISHED" } } } } },
   });
-  if (stores.length === 0) redirect("/dashboard/new");
+  if (stores.length === 0) redirect(user.role === "ADMIN" ? "/admin" : "/dashboard/new");
 
   const sales = await prisma.order.groupBy({
     by: ["storeId"],

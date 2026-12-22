@@ -4,6 +4,7 @@ import type { User } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getCurrentUser, getSession, needsEmailCheck } from "@/lib/auth";
+import { isListedAdmin } from "@/lib/admins";
 import { checkCode, sendCode } from "@/lib/auth-codes";
 import { clientInfo } from "@/lib/client-info";
 import { formValues, issuesToFields, type FormState } from "@/lib/forms";
@@ -35,7 +36,8 @@ async function finishLogin(user: User, next: unknown): Promise<never> {
     await sendCode(user.id, "VERIFY_EMAIL", user.email);
     redirect("/verify-email");
   }
-  redirect(safeNext(next) ?? "/dashboard");
+  const home = user.role === "ADMIN" || isListedAdmin(user.email) ? "/admin" : "/dashboard";
+  redirect(safeNext(next) ?? home);
 }
 
 export async function register(_: FormState, formData: FormData): Promise<FormState> {
@@ -57,7 +59,7 @@ export async function register(_: FormState, formData: FormData): Promise<FormSt
     if ((error as { code?: string }).code !== "P2002") throw error;
     return { fieldErrors: { email: "Un compte existe déjà avec cette adresse." }, values };
   }
-  return finishLogin(user, "/dashboard/new");
+  return finishLogin(user, isListedAdmin(user.email) ? null : "/dashboard/new");
 }
 
 export async function login(_: FormState, formData: FormData): Promise<FormState> {

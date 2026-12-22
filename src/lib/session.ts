@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { isListedAdmin } from "./admins";
 import { clientInfo } from "./client-info";
 import { emailConfigured } from "./email";
 import { keyedHash, safeEqual, sha256 } from "./crypto";
@@ -26,13 +27,6 @@ export async function createSession(userId: string) {
   jar.delete(PENDING_COOKIE);
 }
 
-function adminEmails() {
-  return (process.env.ADMIN_EMAILS ?? "")
-    .split(",")
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-}
-
 export async function readSession() {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
@@ -49,10 +43,13 @@ export async function readSession() {
   if (!session || session.expiresAt < new Date()) return null;
   // Comptes de l'équipe listés dans ADMIN_EMAILS (Vercel) : rôle ADMIN donné à la
   // connexion, seulement une fois l'adresse confirmée par le code reçu par e-mail.
+  // Leur double authentification par e-mail est activée d'office.
   const { user } = session;
-  if (user.role !== "ADMIN" && user.emailVerifiedAt && adminEmails().includes(user.email.toLowerCase())) {
-    await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN" } });
+  if ((user.role !== "ADMIN" || !user.twoFactor) && user.emailVerifiedAt && isListedAdmin(user.email)) {
+    const twoFactor = user.twoFactor ?? "EMAIL";
+    await prisma.user.update({ where: { id: user.id }, data: { role: "ADMIN", twoFactor } });
     user.role = "ADMIN";
+    user.twoFactor = twoFactor;
   }
   if (Date.now() - session.lastSeenAt.getTime() > 60 * 60 * 1000) {
     await prisma.session.updateMany({ where: { id: session.id }, data: { lastSeenAt: new Date() } });

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-import { requireAdmin } from "@/lib/auth";
+import { accessibleBy, requireAdmin } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 export const metadata: Metadata = { title: "Administration", robots: { index: false } };
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const hasStore = (await prisma.store.count({ where: accessibleBy(user.id) })) > 0;
   return (
     <div className="min-h-screen bg-canvas">
       <header className="border-b border-slate-200 bg-white">
@@ -18,7 +20,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
             <Link href="/admin/kyc" className="hover:text-ink">Identités</Link>
             <Link href="/admin/stores" className="hover:text-ink">Boutiques</Link>
           </nav>
-          <Link href="/dashboard" className="ml-auto text-sm font-semibold text-slate-500 hover:text-ink">Mes boutiques</Link>
+          <Link href={hasStore ? "/dashboard" : "/dashboard/new"} className="ml-auto text-sm font-semibold text-slate-500 hover:text-ink">{hasStore ? "Mes boutiques" : "Créer une boutique"}</Link>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">{children}</main>

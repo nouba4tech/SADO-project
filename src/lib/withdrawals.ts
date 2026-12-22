@@ -1,6 +1,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { after } from "next/server";
+import { notifyAdmins } from "./admins";
 import { appUrl } from "./app-url";
 import { sendEmail } from "./email";
 import { formatFCFA, formatMoney } from "./format";
@@ -51,13 +52,8 @@ export async function settleWithdrawal(id: string, status: "CONFIRMED" | "REJECT
 // Plus assez d'argent dans une devise : les administrateurs sont prévenus, une fois par jour.
 async function alertTreasury(currency: string) {
   if (!(await allow("treasury", currency, 1, 24 * 60 * 60))) return;
-  const [waiting, admins] = await Promise.all([
-    prisma.withdrawal.aggregate({ where: { status: "PENDING", currency }, _sum: { sent: true }, _count: true }),
-    prisma.user.findMany({ where: { role: "ADMIN" }, select: { email: true } }),
-  ]);
-  for (const { email } of admins) {
-    await sendEmail({
-      to: email,
+  const waiting = await prisma.withdrawal.aggregate({ where: { status: "PENDING", currency }, _sum: { sent: true }, _count: true });
+  await notifyAdmins({
       subject: `Solde ${currency} à approvisionner`,
       heading: "Des retraits attendent",
       lines: [
@@ -65,8 +61,18 @@ async function alertTreasury(currency: string) {
         "Demandez à Monerails de convertir une autre devise ou approvisionnez ce solde. Les retraits repartiront tout seuls.",
       ],
       action: { label: "Voir la trésorerie", url: `${appUrl()}/admin` },
-    });
-  }
+  });
+}
+
+// Retrait bloqué pour une autre raison (clé refusée, plafond...) : prévenir l'équipe, une fois par jour et par cause.
+async function alertBlocked(code: string, detail: string) {
+  if (!(await allow("payout-blocked", code, 1, 24 * 60 * 60))) return;
+  await notifyAdmins({
+    subject: "Retraits bloqués",
+    heading: "Des retraits n'arrivent pas à partir",
+    lines: [`Monerails répond : ${code}. ${detail}`.slice(0, 300), "SaDo réessaie tout seul. Si le message continue, contactez Monerails."],
+    action: { label: "Voir les retraits", url: `${appUrl()}/admin/withdrawals` },
+  });
 }
 
 async function applyPayout(id: string, expected: { reference: string; amount: number; sent: number; currency: string; test: boolean }, payout: Payout) {
@@ -121,6 +127,7 @@ export async function processWithdrawal(id: string) {
       }
       // Solde SaDo insuffisant, plafond, clé refusée... : nouvel essai plus tard, avec une nouvelle référence.
       if (error.code === "balance_insufficient") after(() => alertTreasury(w.currency));
+      else after(() => alertBlocked(error.code, error.message));
       await prisma.withdrawal.updateMany({ where: { id, status: "PENDING" }, data: { attempt: { increment: 1 }, lastError: `${error.code} : ${error.message}`.slice(0, 300) } });
       return;
     }

@@ -3,6 +3,9 @@
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { notifyAdmins } from "@/lib/admins";
+import { appUrl } from "@/lib/app-url";
 import { z } from "zod";
 import { requireStoreOwner, requireUser } from "@/lib/auth";
 import { deleteBlobs, isLogoUrl } from "@/lib/blob";
@@ -76,6 +79,14 @@ export async function createStore(_: StoreFormState, formData: FormData): Promis
   const store = await prisma.store.create({
     data: { name: parsed.data.name, slug, contactEmail: user.email, ownerId: user.id },
   });
+  after(() =>
+    notifyAdmins({
+      subject: `Nouvelle boutique : ${store.name}`,
+      heading: "Une boutique vient d'être créée",
+      lines: [`${store.name} par ${user.name} (${user.email}).`],
+      action: { label: "Voir les boutiques", url: `${appUrl()}/admin/stores` },
+    }),
+  );
   redirect(`/dashboard/${store.id}`);
 }
 
