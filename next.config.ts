@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
 const FACE_FILES = [
-  "./node_modules/@vladmandic/face-api/model/ssd_mobilenetv1_model*",
-  "./node_modules/@vladmandic/face-api/model/face_landmark_68_model*",
-  "./node_modules/@vladmandic/face-api/model/face_recognition_model*",
+  "./node_modules/@vladmandic/human/dist/human.node-wasm.js",
+  "./node_modules/@vladmandic/human/models/{blazeface,facemesh,faceres}.{json,bin}",
   "./node_modules/@tensorflow/tfjs-backend-wasm/dist/*.wasm",
 ];
 
@@ -14,10 +13,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Reconnaissance faciale des dossiers d'identité : bibliothèques chargées telles quelles
   // par Node, avec leurs modèles et le moteur WebAssembly, dans les seules fonctions concernées.
-  serverExternalPackages: ["@vladmandic/face-api", "@tensorflow/tfjs", "@tensorflow/tfjs-backend-wasm"],
+  serverExternalPackages: ["@vladmandic/human", "@tensorflow/tfjs-core", "@tensorflow/tfjs-converter", "@tensorflow/tfjs-backend-wasm"],
   outputFileTracingIncludes: {
     "/api/kyc": FACE_FILES,
     "/admin/kyc/*": FACE_FILES,
+    "/api/cron/recovery": FACE_FILES,
   },
   // La politique de contenu (CSP), qui change à chaque requête, est dans src/proxy.ts.
   async headers() {

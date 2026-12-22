@@ -59,7 +59,7 @@ export async function POST(request: Request) {
   }
 
   const attempts = (current?.attempts ?? 0) + 1;
-  const data = { ...info, status: "PENDING" as const, number: encrypt(number), numberHash: numberHash(info.country, number), gesture: gestureFor(user.id, attempts), attempts, reason: null, submittedAt: new Date(), reviewedAt: null, faceCheck: null, faceScore: null, faceGestureScore: null, faceCheckedAt: null, autoApproved: false };
+  const data = { ...info, status: "PENDING" as const, number: encrypt(number), numberHash: numberHash(info.country, number), gesture: gestureFor(user.id, attempts), attempts, reason: null, submittedAt: new Date(), reviewedAt: null, faceCheck: null, faceScore: null, faceGestureScore: null, faceCheckedAt: null, autoApproved: false, autoRejected: false };
   let kycId = current?.id ?? "";
   try {
     await prisma.$transaction(async (tx) => {

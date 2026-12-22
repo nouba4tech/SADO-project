@@ -62,7 +62,7 @@ export default async function AdminSettingsPage() {
           <span className={`text-sm font-semibold ${autoKyc ? "text-emerald-700" : "text-amber-700"}`}>{autoKyc ? "Validation automatique active" : "Validation manuelle"}</span>
         </div>
         <p className="mt-1 text-sm text-slate-600">
-          Chaque dossier passe par la reconnaissance faciale. {autoKyc ? "Quand le selfie correspond nettement à la pièce, l'identité est validée sans attendre ; sinon, le dossier vous est envoyé." : "Le résultat vous est montré, mais vous validez chaque dossier vous-même."}
+          Chaque dossier passe par la reconnaissance faciale. {autoKyc ? "Ressemblance nette : identité validée. Photo floue, sombre, visage différent ou pièce déjà utilisée : dossier refusé avec le motif, le vendeur recommence. Vous n'intervenez qu'au 3e essai sans succès ou si l'analyse échoue, et recevez un résumé chaque jour." : "Le résultat de l'analyse vous est montré, mais vous validez ou refusez chaque dossier vous-même."}
         </p>
         <ActionButton action={toggleAutoKyc.bind(null, !autoKyc)} className="btn-outline mt-4">
           {autoKyc ? "Passer en validation manuelle" : "Activer la validation automatique"}

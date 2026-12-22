@@ -30,7 +30,7 @@ export default async function TermsPage() {
           "Les frais d'encaissement (Mobile Money ou carte) sont payés par le client, en plus du prix que vous fixez.",
           <>Le montant d&apos;une vente devient retirable {SALE_HOLD_DAYS} jours après le paiement. Le retrait minimum est de {formatFCFA(MIN_WITHDRAWAL)}, vers le numéro Mobile Money que vous avez enregistré. Vous êtes responsable de l&apos;exactitude de ce numéro.</>,
           "Si votre pays n'utilise pas le franc CFA, vous recevez votre monnaie au taux du jour, moins 3 % de frais de change. La somme est affichée avant de confirmer.",
-          "Avant tout retrait, vous devez faire vérifier votre identité (pièce valide et selfie en direct). Chaque retrait est confirmé par un code reçu par e-mail.",
+          "Avant tout retrait, vous devez faire vérifier votre identité (pièce valide et selfie en direct). La vérification est automatique ; un dossier refusé peut être renvoyé avec de nouvelles photos. Chaque retrait est confirmé par un code reçu par e-mail.",
           "Vous restez responsable de vos impôts, taxes et déclarations.",
         ] },
         { title: "Contenus interdits", body: [

@@ -572,12 +572,13 @@ model Kyc {
   submittedAt      DateTime    @default(now())
   reviewedAt       DateTime?
   // Reconnaissance faciale automatique : verdict (MATCH, DOUBT, MISMATCH, NO_FACE_DOCUMENT,
-  // NO_FACE_SELFIE, ERROR) et écarts entre visages (0 = identiques, au-delà de 0,6 = personnes différentes).
+  // NO_FACE_SELFIE...) et similarité des visages (1 = identiques, sous 0,55 = personnes différentes).
   faceCheck        String?
   faceScore        Float?
   faceGestureScore Float?
   faceCheckedAt    DateTime?
   autoApproved     Boolean     @default(false)
+  autoRejected     Boolean     @default(false)
   files            KycFile[]
 
   @@index([status, submittedAt])

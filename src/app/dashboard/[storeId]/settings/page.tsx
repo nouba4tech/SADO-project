@@ -12,6 +12,7 @@ import { TwoFactorPanel } from "../../account/security-forms";
 import { PayoutForm } from "../transactions/forms";
 import { AddressForm, GeneralForm, LookForm, PixelsForm } from "./forms";
 import { KycForm } from "./kyc-form";
+import { KycWaiting } from "./kyc-waiting";
 import { LogoUploader } from "./logo-uploader";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -32,7 +33,7 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
   const tab = TABS.some((t) => t.key === asked) ? (asked as string) : "general";
   const base = `/dashboard/${storeId}/settings`;
   const payout = tab === "retrait" ? await prisma.payoutMethod.findUnique({ where: { storeId } }) : null;
-  const kyc = tab === "retrait" ? await prisma.kyc.findUnique({ where: { userId: user.id }, select: { status: true, reason: true, attempts: true } }) : null;
+  const kyc = tab === "retrait" ? await prisma.kyc.findUnique({ where: { userId: user.id }, select: { status: true, reason: true, attempts: true, faceCheckedAt: true } }) : null;
   const security = tab === "securite" ? await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { recoveryCodes: true } }) : null;
 
   return (
@@ -106,7 +107,11 @@ export default async function SettingsPage({ params, searchParams }: PageProps<"
             {kyc?.status === "APPROVED" ? (
               <p className="mt-2 text-sm text-slate-500">Vous pouvez retirer vos gains.</p>
             ) : kyc?.status === "PENDING" ? (
-              <p className="mt-2 text-sm text-slate-500">Vous recevrez un e-mail dès que c&apos;est fait.</p>
+              kyc.faceCheckedAt ? (
+                <p className="mt-2 text-sm text-slate-500">L&apos;équipe SaDo vérifie votre dossier. Vous recevrez un e-mail dès que c&apos;est fait.</p>
+              ) : (
+                <KycWaiting />
+              )
             ) : (
               <div className="mt-2 space-y-5">
                 <p className="text-sm text-slate-500">{kyc ? <strong className="text-flame">Motif : {kyc.reason}</strong> : "Obligatoire avant votre premier retrait."}</p>

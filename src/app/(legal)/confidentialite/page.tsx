@@ -15,7 +15,7 @@ export default async function PrivacyPage() {
         { title: "Données des vendeurs", body: [
           "Nom, adresse e-mail, mot de passe (enregistré sous forme illisible), informations de la boutique, numéro Mobile Money de retrait, ventes et retraits.",
           "Pour la sécurité : appareils connectés, adresses IP et journal des actions sensibles.",
-          "Avant un retrait : photo de votre pièce d'identité, son numéro, vos date de naissance et nom, et deux selfies pris en direct. Ils servent uniquement à vérifier votre identité et à éviter la fraude. Une personne de l'équipe les compare ; aucune reconnaissance faciale automatique n'est utilisée.",
+          "Avant un retrait : photo de votre pièce d'identité, son numéro, vos date de naissance et nom, et deux selfies pris en direct. Ils servent uniquement à vérifier votre identité et à éviter la fraude. Un algorithme de reconnaissance faciale, exécuté sur les serveurs de SaDo sans aucun service extérieur, compare les visages et valide ou refuse le dossier ; l'équipe peut revoir chaque décision. Les photos sont chiffrées.",
         ] },
         { title: "Données des acheteurs", body: ["Prénom, nom, e-mail, téléphone, pays, commandes et avis. Elles servent à encaisser le paiement, livrer le produit et vous assister. Elles sont transmises au vendeur concerné. Si une commande n'est pas terminée, un seul e-mail de rappel peut être envoyé automatiquement."] },
         { title: "Données des visiteurs", body: ["Pages de boutique vues, pays estimé et site d'origine, rattachés à un numéro aléatoire. Ces statistiques servent au vendeur et ne contiennent ni votre nom ni votre adresse IP."] },

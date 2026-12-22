@@ -13,10 +13,11 @@
   },
   "dependencies": {
     "@prisma/client": "^6.19.1",
-    "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-converter": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
     "@vercel/blob": "^2.9.0",
-    "@vladmandic/face-api": "^1.7.15",
+    "@vladmandic/human": "^3.3.6",
     "bcryptjs": "^3.0.3",
     "jpeg-js": "^0.4.4",
     "lucide-react": "^1.91.0",

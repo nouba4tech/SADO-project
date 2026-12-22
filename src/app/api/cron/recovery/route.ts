@@ -5,6 +5,7 @@ import { emailConfigured } from "@/lib/email";
 import { ensureWebhook, syncPayment } from "@/lib/gateway";
 import { getRates } from "@/lib/fx";
 import { payMerchant } from "@/lib/merchant";
+import { dailyKycRound } from "@/lib/kyc-review";
 import { prisma } from "@/lib/prisma";
 import { retryWithdrawals } from "@/lib/withdrawals";
 
@@ -36,6 +37,8 @@ export async function GET(request: Request) {
   await retryWithdrawals({}, BATCH);
   // Après les vendeurs : leur argent passe toujours en premier.
   await payMerchant().catch((error) => console.error("Versement de la commission", error instanceof Error ? error.name : "erreur"));
+  // Identités : analyses manquées relancées, résumé de la journée à l'équipe.
+  await dailyKycRound().catch((error) => console.error("Identités", error instanceof Error ? error.message : "erreur"));
 
   const stale = await prisma.order.findMany({
     where: { status: { in: ["PENDING", "AWAITING_PAYMENT"] }, createdAt: { lt: new Date(now - 12 * HOUR) }, payments: { none: { status: "PENDING" } } },

@@ -10,8 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { approveKyc, recheckFaces } from "../../actions";
 import { RejectKycForm } from "../../forms";
 
-// Lecture simple de l'écart entre deux visages.
-const resemblance = (score: number) => (score <= 0.5 ? "forte" : score <= 0.65 ? "moyenne" : "faible");
+// Lecture simple de la similarité entre deux visages (de 0 à 1).
+const resemblance = (score: number) => (score >= 0.7 ? "forte" : score >= 0.55 ? "moyenne" : "faible");
 
 const day = (date: Date) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(date);
 
@@ -58,6 +58,7 @@ export default async function AdminKycDetailPage({ params }: PageProps<"/admin/k
               {kyc.faceCheck === "MATCH" ? <CircleCheck size={16} /> : <AlertTriangle size={16} />}
               {FACE_LABELS[kyc.faceCheck] ?? kyc.faceCheck}
               {kyc.autoApproved && " · identité validée automatiquement"}
+              {kyc.autoRejected && " · dossier refusé automatiquement"}
             </p>
             <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {[
@@ -66,12 +67,12 @@ export default async function AdminKycDetailPage({ params }: PageProps<"/admin/k
               ].map(([label, score]) => (
                 <div key={label as string} className="flex justify-between gap-3">
                   <dt className="text-slate-600">{label}</dt>
-                  <dd className="font-semibold tabular-nums">{score === null ? "—" : `${resemblance(score as number)} (écart ${(score as number).toFixed(2).replace(".", ",")})`}</dd>
+                  <dd className="font-semibold tabular-nums">{score === null ? "—" : `${resemblance(score as number)} (${Math.round((score as number) * 100)} %)`}</dd>
                 </div>
               ))}
             </dl>
             <p className="mt-3 text-xs text-slate-500">
-              Écart sous 0,50 : même personne. Au-dessus de 0,65 : personnes différentes. L&apos;analyse ne vérifie pas le geste ni l&apos;authenticité de la pièce : jetez toujours un œil aux photos.
+              Similarité à partir de 70 % : même personne. Sous 55 % : personnes différentes. Entre les deux : nouvelles photos demandées. L&apos;analyse ne vérifie ni le geste ni l&apos;authenticité de la pièce.
               {kyc.faceCheckedAt && <> Analyse du {formatDateTime(kyc.faceCheckedAt)}.</>}
             </p>
           </>

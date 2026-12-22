@@ -210,11 +210,12 @@ export function KycForm({ gesture }: { gesture: string }) {
         <Field label="Pays de la pièce" name="country" required maxLength={60} defaultValue="Tchad" error={fields.country} />
       </div>
       <div>
-        <p className="label mb-2">2. Votre selfie en direct</p>
+        <p className="label mb-1">2. Votre selfie en direct</p>
+        <p className="mb-2 text-xs text-slate-500">Seul, de face, bien éclairé, sans lunettes ni casquette. La vérification est automatique : des photos nettes = une réponse en quelques secondes.</p>
         <LiveSelfie gesture={gesture} shots={selfies} onShots={setSelfies} />
       </div>
       <FormError message={error} />
-      <p className="text-xs text-slate-500">Photos chiffrées, vues uniquement par l&apos;équipe SaDo pour vérifier votre identité.</p>
+      <p className="text-xs text-slate-500">Photos chiffrées, analysées automatiquement et vues seulement par l&apos;équipe SaDo en cas de besoin.</p>
       <button type="submit" disabled={pending || !ready} className="btn-primary w-full py-3 sm:w-auto">
         {pending ? <Loader2 size={18} className="animate-spin" /> : <Check size={18} />} Envoyer pour vérification
       </button>

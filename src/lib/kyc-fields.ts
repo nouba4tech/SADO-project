@@ -28,5 +28,9 @@ export const FACE_LABELS: Record<string, string> = {
   MISMATCH: "visages différents",
   NO_FACE_DOCUMENT: "aucun visage trouvé sur la pièce",
   NO_FACE_SELFIE: "aucun visage trouvé sur le selfie",
+  NO_FACE_GESTURE: "aucun visage trouvé sur la photo du geste",
+  MULTIPLE_FACES: "plusieurs personnes sur le selfie",
+  LOW_QUALITY: "photo de mauvaise qualité",
+  REUSED_PHOTO: "même photo envoyée deux fois",
   ERROR: "analyse impossible",
 };

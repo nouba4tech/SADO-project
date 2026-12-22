@@ -24,7 +24,7 @@ export default async function AdminKycPage({ searchParams }: PageProps<"/admin/k
       orderBy: { submittedAt: status === "PENDING" ? "asc" : "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      select: { id: true, fullName: true, document: true, country: true, submittedAt: true, faceCheck: true, autoApproved: true, user: { select: { email: true } } },
+      select: { id: true, fullName: true, document: true, country: true, submittedAt: true, faceCheck: true, autoApproved: true, autoRejected: true, user: { select: { email: true } } },
     }),
   ]);
   return (
@@ -52,6 +52,7 @@ export default async function AdminKycPage({ searchParams }: PageProps<"/admin/k
                       </span>
                     )}
                     {k.autoApproved && <span className="ml-2 font-semibold text-brand">validée automatiquement</span>}
+                    {k.autoRejected && <span className="ml-2 font-semibold text-brand">refusée automatiquement</span>}
                   </span>
                 </span>
                 <Badge tone={status === "PENDING" ? "amber" : status === "APPROVED" ? "green" : "red"}>{TABS.find((t) => t.key === status)!.label}</Badge>

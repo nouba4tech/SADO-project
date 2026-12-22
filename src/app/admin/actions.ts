@@ -67,7 +67,7 @@ export async function restoreStore(storeId: string) {
 // Relance la reconnaissance faciale (dossier envoyé avant son arrivée, ou analyse échouée).
 export async function recheckFaces(id: string): Promise<FormState> {
   await requireAdmin();
-  const verdict = await runFaceCheck(id, { notify: false });
+  const verdict = await runFaceCheck(id, { decide: false });
   revalidatePath("/admin/kyc", "layout");
   return verdict ? { success: `Analyse terminée : ${FACE_LABELS[verdict] ?? verdict}.` } : { error: "Dossier introuvable." };
 }
