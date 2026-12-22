@@ -2,15 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { appUrl } from "@/lib/app-url";
 import { requireAdmin, requireFreshAuth } from "@/lib/auth";
 import { getCommissionPercent, setCommissionPercent } from "@/lib/commission";
-import { sendEmail } from "@/lib/email";
 import { formValues, type FormState } from "@/lib/forms";
 import { LEGAL_FIELDS, saveLegalInfo, type LegalInfo } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 import { logSecurity } from "@/lib/security-events";
 import { processWithdrawal } from "@/lib/withdrawals";
+import { FACE_LABELS } from "@/lib/kyc-fields";
+import { runFaceCheck, setAutoKyc, tellSeller } from "@/lib/kyc-review";
 
 export async function saveCommission(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
@@ -64,14 +64,20 @@ export async function restoreStore(storeId: string) {
 
 // ---------- Identité des vendeurs ----------
 
-async function tellSeller(email: string, approved: boolean, reason?: string) {
-  await sendEmail({
-    to: email,
-    subject: approved ? "Votre identité est vérifiée" : "Votre vérification d'identité est à refaire",
-    heading: approved ? "Votre identité est vérifiée" : "Vérification à refaire",
-    lines: approved ? ["Vous pouvez maintenant retirer vos gains."] : [`Motif : ${reason}`, "Envoyez de nouvelles photos depuis Paramètres, onglet Retrait."],
-    action: { label: "Ouvrir SaDo", url: `${appUrl()}/dashboard` },
-  });
+// Relance la reconnaissance faciale (dossier envoyé avant son arrivée, ou analyse échouée).
+export async function recheckFaces(id: string): Promise<FormState> {
+  await requireAdmin();
+  const verdict = await runFaceCheck(id, { notify: false });
+  revalidatePath("/admin/kyc", "layout");
+  return verdict ? { success: `Analyse terminée : ${FACE_LABELS[verdict] ?? verdict}.` } : { error: "Dossier introuvable." };
+}
+
+export async function toggleAutoKyc(on: boolean): Promise<FormState> {
+  const user = await requireAdmin();
+  await setAutoKyc(on);
+  await logSecurity(user, "ADMIN_KYC", on ? "Validation automatique activée" : "Validation automatique coupée");
+  revalidatePath("/admin", "layout");
+  return { success: on ? "Validation automatique activée." : "Validation automatique coupée." };
 }
 
 export async function approveKyc(id: string): Promise<FormState> {

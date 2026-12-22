@@ -20,3 +20,13 @@ export const KYC_GESTURES = [
 
 export const KYC_FILES = { front: "FRONT", back: "BACK", selfie: "SELFIE", gesture: "GESTURE" } as const;
 export const KYC_MAX_BYTES = 1_000_000;
+
+// Verdict de la reconnaissance faciale automatique, pour l'équipe.
+export const FACE_LABELS: Record<string, string> = {
+  MATCH: "même personne",
+  DOUBT: "ressemblance incertaine",
+  MISMATCH: "visages différents",
+  NO_FACE_DOCUMENT: "aucun visage trouvé sur la pièce",
+  NO_FACE_SELFIE: "aucun visage trouvé sur le selfie",
+  ERROR: "analyse impossible",
+};

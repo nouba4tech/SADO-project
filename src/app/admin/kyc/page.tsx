@@ -3,7 +3,7 @@ import { ChevronRight, IdCard } from "lucide-react";
 import { Badge, EmptyState, FilterTabs, PAGE_SIZE, PageHeader, Pagination, pageNumber } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
 import { formatDateTime } from "@/lib/format";
-import { kycDocument } from "@/lib/kyc-fields";
+import { FACE_LABELS, kycDocument } from "@/lib/kyc-fields";
 import { prisma } from "@/lib/prisma";
 
 const TABS = [
@@ -24,7 +24,7 @@ export default async function AdminKycPage({ searchParams }: PageProps<"/admin/k
       orderBy: { submittedAt: status === "PENDING" ? "asc" : "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
-      select: { id: true, fullName: true, document: true, country: true, submittedAt: true, user: { select: { email: true } } },
+      select: { id: true, fullName: true, document: true, country: true, submittedAt: true, faceCheck: true, autoApproved: true, user: { select: { email: true } } },
     }),
   ]);
   return (
@@ -44,7 +44,15 @@ export default async function AdminKycPage({ searchParams }: PageProps<"/admin/k
                   <span className="block truncate text-slate-500">
                     {kycDocument(k.document)?.label} · {k.country} · {k.user.email}
                   </span>
-                  <span className="block text-xs text-slate-500">{formatDateTime(k.submittedAt)}</span>
+                  <span className="block text-xs text-slate-500">
+                    {formatDateTime(k.submittedAt)}
+                    {k.faceCheck && (
+                      <span className={`ml-2 font-semibold ${k.faceCheck === "MATCH" ? "text-emerald-700" : k.faceCheck === "MISMATCH" ? "text-flame" : "text-amber-700"}`}>
+                        Visage : {FACE_LABELS[k.faceCheck] ?? k.faceCheck}
+                      </span>
+                    )}
+                    {k.autoApproved && <span className="ml-2 font-semibold text-brand">validée automatiquement</span>}
+                  </span>
                 </span>
                 <Badge tone={status === "PENDING" ? "amber" : status === "APPROVED" ? "green" : "red"}>{TABS.find((t) => t.key === status)!.label}</Badge>
                 <ChevronRight size={18} className="text-slate-400" />

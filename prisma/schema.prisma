@@ -553,25 +553,32 @@ enum KycFileKind {
 
 // Vérification d'identité d'un vendeur, exigée avant tout retrait.
 model Kyc {
-  id          String      @id @default(cuid())
-  userId      String      @unique
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  status      KycStatus   @default(PENDING)
-  document    KycDocument
-  country     String
-  fullName    String
-  birthDate   DateTime    @db.Date
-  expiresOn   DateTime    @db.Date
+  id               String      @id @default(cuid())
+  userId           String      @unique
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status           KycStatus   @default(PENDING)
+  document         KycDocument
+  country          String
+  fullName         String
+  birthDate        DateTime    @db.Date
+  expiresOn        DateTime    @db.Date
   // Numéro de la pièce, chiffré ; l'empreinte sert à repérer un document déjà utilisé.
-  number      String
-  numberHash  String
+  number           String
+  numberHash       String
   // Geste demandé pour le selfie, différent à chaque envoi.
-  gesture     String
-  attempts    Int         @default(1)
-  reason      String?
-  submittedAt DateTime    @default(now())
-  reviewedAt  DateTime?
-  files       KycFile[]
+  gesture          String
+  attempts         Int         @default(1)
+  reason           String?
+  submittedAt      DateTime    @default(now())
+  reviewedAt       DateTime?
+  // Reconnaissance faciale automatique : verdict (MATCH, DOUBT, MISMATCH, NO_FACE_DOCUMENT,
+  // NO_FACE_SELFIE, ERROR) et écarts entre visages (0 = identiques, au-delà de 0,6 = personnes différentes).
+  faceCheck        String?
+  faceScore        Float?
+  faceGestureScore Float?
+  faceCheckedAt    DateTime?
+  autoApproved     Boolean     @default(false)
+  files            KycFile[]
 
   @@index([status, submittedAt])
   @@index([numberHash])

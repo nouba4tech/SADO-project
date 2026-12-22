@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
+import { ActionButton } from "@/components/action-button";
 import { PageHeader } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
 import { getCommissionPercent } from "@/lib/commission";
 import { emailConfigured } from "@/lib/email";
 import { formatDateTime, formatFCFA } from "@/lib/format";
+import { autoKycEnabled } from "@/lib/kyc-review";
 import { getLegalInfo } from "@/lib/legal";
 import { merchantGain, merchantLabel } from "@/lib/merchant";
 import { paymentMode } from "@/lib/payments";
 import { prisma } from "@/lib/prisma";
 import { eventLabel } from "@/lib/security-events";
+import { toggleAutoKyc } from "../actions";
 import { CommissionForm, LegalForm } from "../forms";
 
 export const metadata: Metadata = { title: "Réglages · Administration" };
@@ -16,12 +19,13 @@ export const metadata: Metadata = { title: "Réglages · Administration" };
 export default async function AdminSettingsPage() {
   await requireAdmin();
   const mode = paymentMode();
-  const [percent, legal, gain, payouts, journal] = await Promise.all([
+  const [percent, legal, gain, payouts, journal, autoKyc] = await Promise.all([
     getCommissionPercent(),
     getLegalInfo(),
     merchantGain(),
     prisma.merchantPayout.findMany({ orderBy: { createdAt: "desc" }, take: 5 }),
     prisma.securityEvent.findMany({ where: { type: { startsWith: "ADMIN_" } }, orderBy: { createdAt: "desc" }, take: 15, include: { user: { select: { name: true } } } }),
+    autoKycEnabled(),
   ]);
   const merchant = merchantLabel();
   const services = [
@@ -52,6 +56,18 @@ export default async function AdminSettingsPage() {
           </ul>
         </section>
       </div>
+      <section className="card mt-6 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">Vérification des identités</h2>
+          <span className={`text-sm font-semibold ${autoKyc ? "text-emerald-700" : "text-amber-700"}`}>{autoKyc ? "Validation automatique active" : "Validation manuelle"}</span>
+        </div>
+        <p className="mt-1 text-sm text-slate-600">
+          Chaque dossier passe par la reconnaissance faciale. {autoKyc ? "Quand le selfie correspond nettement à la pièce, l'identité est validée sans attendre ; sinon, le dossier vous est envoyé." : "Le résultat vous est montré, mais vous validez chaque dossier vous-même."}
+        </p>
+        <ActionButton action={toggleAutoKyc.bind(null, !autoKyc)} className="btn-outline mt-4">
+          {autoKyc ? "Passer en validation manuelle" : "Activer la validation automatique"}
+        </ActionButton>
+      </section>
       <section className="card mt-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold">Compte marchand</h2>

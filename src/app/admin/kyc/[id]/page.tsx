@@ -1,13 +1,17 @@
 import { notFound } from "next/navigation";
+import { AlertTriangle, CircleCheck, ScanFace } from "lucide-react";
 import { ActionButton } from "@/components/action-button";
 import { PageHeader } from "@/components/dashboard-ui";
 import { requireAdmin } from "@/lib/auth";
 import { decrypt } from "@/lib/crypto";
 import { formatDateTime } from "@/lib/format";
-import { kycDocument } from "@/lib/kyc-fields";
+import { FACE_LABELS, kycDocument } from "@/lib/kyc-fields";
 import { prisma } from "@/lib/prisma";
-import { approveKyc } from "../../actions";
+import { approveKyc, recheckFaces } from "../../actions";
 import { RejectKycForm } from "../../forms";
+
+// Lecture simple de l'écart entre deux visages.
+const resemblance = (score: number) => (score <= 0.5 ? "forte" : score <= 0.65 ? "moyenne" : "faible");
 
 const day = (date: Date) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }).format(date);
 
@@ -22,6 +26,12 @@ export default async function AdminKycDetailPage({ params }: PageProps<"/admin/k
   const twins = await prisma.kyc.findMany({ where: { numberHash: kyc.numberHash, NOT: { id } }, select: { user: { select: { email: true } } } });
   const labels = { FRONT: "Recto", BACK: "Verso", SELFIE: "Selfie", GESTURE: `Geste demandé : ${kyc.gesture}` };
   const order = ["FRONT", "BACK", "SELFIE", "GESTURE"] as const;
+  const tone =
+    kyc.faceCheck === "MATCH"
+      ? { box: "border-emerald-200", text: "text-emerald-700" }
+      : kyc.faceCheck === "MISMATCH"
+        ? { box: "border-flame/30", text: "text-flame" }
+        : { box: "", text: "text-amber-700" };
 
   return (
     <div>
@@ -31,6 +41,44 @@ export default async function AdminKycDetailPage({ params }: PageProps<"/admin/k
           Attention : ce document est déjà utilisé par {twins.map((t) => t.user.email).join(", ")}.
         </p>
       )}
+      <section className={`card mt-6 p-5 ${tone.box}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-bold">
+            <ScanFace size={20} className="text-brand" /> Reconnaissance faciale
+          </h2>
+          {kyc.files.length > 0 && (
+            <ActionButton action={recheckFaces.bind(null, id)} className="btn-outline !py-1.5 text-xs">
+              {kyc.faceCheck ? "Relancer l'analyse" : "Lancer l'analyse"}
+            </ActionButton>
+          )}
+        </div>
+        {kyc.faceCheck ? (
+          <>
+            <p className={`mt-2 flex items-center gap-2 text-sm font-bold ${tone.text}`}>
+              {kyc.faceCheck === "MATCH" ? <CircleCheck size={16} /> : <AlertTriangle size={16} />}
+              {FACE_LABELS[kyc.faceCheck] ?? kyc.faceCheck}
+              {kyc.autoApproved && " · identité validée automatiquement"}
+            </p>
+            <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+              {[
+                ["Selfie et pièce d'identité", kyc.faceScore],
+                ["Selfie et photo avec le geste", kyc.faceGestureScore],
+              ].map(([label, score]) => (
+                <div key={label as string} className="flex justify-between gap-3">
+                  <dt className="text-slate-600">{label}</dt>
+                  <dd className="font-semibold tabular-nums">{score === null ? "—" : `${resemblance(score as number)} (écart ${(score as number).toFixed(2).replace(".", ",")})`}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-xs text-slate-500">
+              Écart sous 0,50 : même personne. Au-dessus de 0,65 : personnes différentes. L&apos;analyse ne vérifie pas le geste ni l&apos;authenticité de la pièce : jetez toujours un œil aux photos.
+              {kyc.faceCheckedAt && <> Analyse du {formatDateTime(kyc.faceCheckedAt)}.</>}
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-slate-500">Pas encore analysé.</p>
+        )}
+      </section>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         {order.filter((kind) => kyc.files.some((f) => f.kind === kind)).map((kind) => (
           <figure key={kind} className="card overflow-hidden">

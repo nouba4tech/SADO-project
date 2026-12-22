@@ -1,17 +1,19 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
 import { z } from "zod";
-import { appUrl } from "@/lib/app-url";
 import { getCurrentUser, needsEmailCheck } from "@/lib/auth";
 import { encrypt, encryptBytes } from "@/lib/crypto";
-import { notifyAdmins } from "@/lib/admins";
 import { gestureFor, numberHash } from "@/lib/kyc";
+import { runFaceCheck } from "@/lib/kyc-review";
 import { KYC_DOCUMENTS, KYC_FILES, KYC_MAX_BYTES, kycDocument } from "@/lib/kyc-fields";
 import { prisma } from "@/lib/prisma";
 import { TOO_MANY, allow } from "@/lib/rate-limit";
 import { logSecurity } from "@/lib/security-events";
 
 // Réception de la pièce d'identité et des selfies. Tout est chiffré avant l'enregistrement.
+
+// Laisse le temps à la reconnaissance faciale, lancée après la réponse.
+export const maxDuration = 60;
 
 const YEAR = 365.25 * 24 * 60 * 60 * 1000;
 const date = (message: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, message).transform((v) => new Date(`${v}T00:00:00Z`)).refine((d) => !Number.isNaN(d.getTime()), message);
@@ -57,7 +59,8 @@ export async function POST(request: Request) {
   }
 
   const attempts = (current?.attempts ?? 0) + 1;
-  const data = { ...info, status: "PENDING" as const, number: encrypt(number), numberHash: numberHash(info.country, number), gesture: gestureFor(user.id, attempts), attempts, reason: null, submittedAt: new Date(), reviewedAt: null };
+  const data = { ...info, status: "PENDING" as const, number: encrypt(number), numberHash: numberHash(info.country, number), gesture: gestureFor(user.id, attempts), attempts, reason: null, submittedAt: new Date(), reviewedAt: null, faceCheck: null, faceScore: null, faceGestureScore: null, faceCheckedAt: null, autoApproved: false };
+  let kycId = current?.id ?? "";
   try {
     await prisma.$transaction(async (tx) => {
       if (current) {
@@ -68,19 +71,14 @@ export async function POST(request: Request) {
       }
       const id = current?.id ?? (await tx.kyc.create({ data: { userId: user.id, ...data }, select: { id: true } })).id;
       await tx.kycFile.createMany({ data: files.map((f) => ({ kycId: id, ...f })) });
+      kycId = id;
     }, { timeout: 20_000 });
   } catch (error) {
     if ((error as { code?: string }).code !== "P2002") throw error;
     return fail("Votre dossier est déjà en cours d'examen.", 409);
   }
   await logSecurity(user, "KYC_SENT");
-  after(() =>
-    notifyAdmins({
-      subject: "Identité à vérifier",
-      heading: "Un vendeur attend votre vérification",
-      lines: [`${user.name} (${user.email}) a envoyé son dossier.`, "Comparez la pièce d'identité et les selfies, puis validez ou refusez le dossier."],
-      action: { label: "Voir le dossier", url: `${appUrl()}/admin/kyc` },
-    }),
-  );
+  // Visages comparés automatiquement ; l'équipe est prévenue du résultat.
+  after(() => runFaceCheck(kycId));
   return NextResponse.json({ ok: true });
 }
