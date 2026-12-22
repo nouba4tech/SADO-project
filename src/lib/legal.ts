@@ -12,7 +12,10 @@ export async function getLegalInfo(): Promise<LegalInfo> {
   try {
     saved = JSON.parse(setting?.value ?? "{}");
   } catch {}
-  return Object.fromEntries(LEGAL_FIELDS.map((f) => [f.id, String(saved[f.id] ?? "")])) as LegalInfo;
+  const info = Object.fromEntries(LEGAL_FIELDS.map((f) => [f.id, String(saved[f.id] ?? "")])) as LegalInfo;
+  // Adresse de contact par défaut (Vercel), tant qu'aucune n'est saisie dans /admin.
+  if (!info.email) info.email = process.env.CONTACT_EMAIL?.trim() ?? "";
+  return info;
 }
 
 export async function saveLegalInfo(info: LegalInfo) {
